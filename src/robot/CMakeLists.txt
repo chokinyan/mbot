@@ -9,9 +9,9 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 
-add_executable(spammer src/main.cpp)
-target_link_libraries(spammer rclcpp::rclcpp ${std_msgs_TARGETS})
+add_executable(robot src/main.cpp)
+target_link_libraries(robot rclcpp::rclcpp ${std_msgs_TARGETS})
 
-install(TARGETS spammer DESTINATION lib/${PROJECT_NAME})
+install(TARGETS robot DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

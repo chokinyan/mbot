@@ -4,7 +4,7 @@
   <name>robot</name>
   <version>0.0.1</version>
   <description>Rover - noeuds ROS 2</description>
-  <maintainer email="mbot@localhost">mbot</maintainer>
+  <maintainer email="choki@example.com">choki</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

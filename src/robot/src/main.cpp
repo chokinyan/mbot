@@ -1,21 +1,23 @@
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/string.hpp>
 
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  auto node = rclcpp::Node::make_shared("spammer");
-  auto pub = node->create_publisher<std_msgs::msg::String>("hello", 10);
+using namespace rclcpp;
+using namespace std_msgs;
 
-  std_msgs::msg::String msg;
-  msg.data = "hello world";
+int main(int argc, char **argv) {
+    init(argc, argv);
+    auto node = Node::make_shared("robot");
+    auto pub = node->create_publisher<msg::String>("hello", 10);
 
-  rclcpp::Rate rate(10);  // 10 Hz
-  while (rclcpp::ok()) {
-    pub->publish(msg);
-    rate.sleep();
-  }
+    msg::String msg;
+    msg.data = "hello world";
 
-  rclcpp::shutdown();
-  return 0;
+    rclcpp::Rate rate(10); // 10 Hz
+    while (rclcpp::ok()) {
+        pub->publish(msg);
+        rate.sleep();
+    }
+
+    rclcpp::shutdown();
+    return 0;
 }

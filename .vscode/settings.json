@@ -4,5 +4,6 @@
     "--query-driver=/usr/bin/g++,/usr/bin/c++",
     "--header-insertion=never"
   ],
-  "C_Cpp.intelliSenseEngine": "disabled"
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "cmake.sourceDirectory": "/home/choki/new_bot/src/robot"
 }
