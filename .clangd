@@ -1,0 +1,7 @@
+CompileFlags:
+  Remove:
+    - -fno-canonical-system-headers
+Index:
+  Background: Build
+InlayHints:
+  Enabled: true
