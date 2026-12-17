@@ -8,8 +8,6 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
-find_package(sensor_msgs REQUIRED)
-find_package(geometry_msgs REQUIRED)
 
 # Tous les nœuds dans une bibliothèque
 add_library(robot_nodes
@@ -27,8 +25,6 @@ target_include_directories(robot_nodes PUBLIC
 target_link_libraries(robot_nodes PUBLIC
   rclcpp::rclcpp
   ${std_msgs_TARGETS}
-  ${sensor_msgs_TARGETS}
-  ${geometry_msgs_TARGETS}
 )
 
 # L'exécutable : juste le main, lié à la bibliothèque

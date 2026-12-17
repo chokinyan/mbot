@@ -1,7 +1,7 @@
 #pragma once
 
 #include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/joint_state.hpp>
+#include <std_msgs/msg/string.hpp>
 
 namespace robot::motor {
 
@@ -10,10 +10,12 @@ class EncoderNode : public rclcpp::Node {
     explicit EncoderNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
   private:
-    void publish();
+    // void publish();
+    void on_message(const std_msgs::msg::String &msg);
 
-    rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr pub_;
-    rclcpp::TimerBase::SharedPtr timer_;
+    // rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_;
+    // rclcpp::TimerBase::SharedPtr timer_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
 };
 
 } // namespace robot::motor

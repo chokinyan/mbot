@@ -4,15 +4,13 @@ using namespace std::chrono_literals;
 
 namespace robot::sensor {
 
-LidarNode::LidarNode(const rclcpp::NodeOptions &options) : Node("sensor", options) {
-    pub_ = create_publisher<sensor_msgs::msg::LaserScan>("lidar", rclcpp::SensorDataQoS());
+LidarNode::LidarNode(const rclcpp::NodeOptions &options) : Node("lidar", options) {
+    pub_ = create_publisher<std_msgs::msg::String>("lidar", rclcpp::SensorDataQoS());
     timer_ = create_wall_timer(20ms, [this]() { publish(); });
 }
 
 void LidarNode::publish() {
-    sensor_msgs::msg::LaserScan msg;
-    msg.header.stamp = now();
-    msg.header.frame_id = "imu_link";
+    std_msgs::msg::String msg;
     // à remplir avec la vraie mesure
     pub_->publish(msg);
 }

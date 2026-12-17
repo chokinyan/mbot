@@ -1,7 +1,7 @@
 #pragma once
 
-#include <geometry_msgs/msg/twist.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/string.hpp>
 
 namespace robot::motor {
 
@@ -11,9 +11,11 @@ class SpeedNode : public rclcpp::Node {
 
   private:
     void publish();
+    void on_message(const std_msgs::msg::String &msg);
 
-    rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr pub_;
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_;
     rclcpp::TimerBase::SharedPtr timer_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
 };
 
 } // namespace robot::motor
