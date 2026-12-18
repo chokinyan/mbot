@@ -389,3 +389,6 @@ Ton `~/.bashrc` le règle sur `42`.
 
 - [Doc ROS 2 C++ (rclcpp) — Jazzy](<Doc ROS 2 C++ (rclcpp) — Jazzy.md>) : la référence détaillée.
 - [CREER_UN_TYPE.md](CREER_UN_TYPE.md) : créer ses messages.
+- [ENVOYER_DONNEES.md](ENVOYER_DONNEES.md) : envoyer des données depuis le code ou le terminal, et ce que ça donne (sorties réelles).
+- [IMU_BNO08X.md](IMU_BNO08X.md) : câblage, protocole et plan d'étapes pour coder le driver de l'IMU.
+- [LIDAR_YDLIDAR_X4.md](LIDAR_YDLIDAR_X4.md) : branchement USB, port série, protocole et plan d'étapes pour le lidar YDLIDAR X4.

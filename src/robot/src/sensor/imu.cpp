@@ -49,6 +49,12 @@ void ImuNode::initI2C() {
 
     uint8_t len = ((byte[0] | byte[1]) << 8) & 0x7FFF;
     uint8_t canal = byte[2];
+
+    if (!len) {
+        RCLCPP_INFO(get_logger(), "Pas de chose a lire sur l'IMU\n");
+        return;
+    }
+
     
 
     close(file);
