@@ -1,7 +1,7 @@
 #pragma once
 
 #include <rclcpp/rclcpp.hpp>
-#include <std_msgs/msg/string.hpp>
+#include <robot_interfaces/msg/imu.hpp>
 
 namespace robot::sensor {
 
@@ -11,8 +11,9 @@ class ImuNode : public rclcpp::Node {
 
   private:
     void publish();
-
-    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_;
+    void initI2C();
+    
+    rclcpp::Publisher<robot_interfaces::msg::Imu>::SharedPtr pub_;
     rclcpp::TimerBase::SharedPtr timer_;
 };
 
