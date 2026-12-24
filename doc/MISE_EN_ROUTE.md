@@ -33,6 +33,7 @@ ul ───/ul───┘                       ▲   ▲                 │ 
 
 ID des moteurs : 1 avant droite, 2 milieu droite, 3 arrière droite, 4 avant gauche, 5 milieu gauche,
 6 arrière gauche.
+Les roues du milieu (2 et 5) n'ont pas de servo : elles avancent et reculent seulement.
 
 ```bash
 ros2 topic echo /main                    # état général
@@ -57,5 +58,5 @@ le programme du Mega (`Serial2`, 115200 bauds).
 
 - Pont diviseur sur les 3 Echo et sur GPIO15 (3,3 V maximum) **avant** de brancher.
 - `servo_ids` : quelle roue chaque servo S1 à S4 braque (le tableau de brochage ne le dit pas).
-- Où sont UL1, UL2 et UL3 (avant gauche, avant droit, arrière ?).
+- UL1 et UL2 sont à l'avant, UL3 à l'arrière : vérifier lequel de UL1 / UL2 est à gauche.
 - Premiers essais roues en l'air.
