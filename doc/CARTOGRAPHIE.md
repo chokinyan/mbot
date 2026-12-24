@@ -125,5 +125,9 @@ Les murs non retrouvés sont surtout les faces de meubles que le rover n'a jamai
 
 ![Cartes obtenues : avec encodeurs à gauche, sans à droite](images/carte_simulation.png)
 
+Essai de la chaîne entière sur le serveur de développement : le vrai programme, avec un Mega, un lidar et
+une IMU simulés, conduit par `/debug_cmd`. Murs à 2,6 cm (médiane), position à 6 cm au pire, carte
+enregistrée et visible par Foxglove.
+
 **À faire sur le vrai rover** : mesurer `lidar_x`, vérifier le sens du lidar et la vitesse du Mega,
 et surveiller la charge du Pi (`top`).

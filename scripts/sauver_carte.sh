@@ -18,7 +18,12 @@ if [[ -e "cartes/$NAME.yaml" ]]; then
 fi
 mkdir -p cartes
 
-ros2 run nav2_map_server map_saver_cli -f "$PWD/cartes/$NAME" --fmt png
+# La carte n'est publiée que toutes les 3 s : les 2 s d'attente par défaut échouent parfois
+if ! ros2 run nav2_map_server map_saver_cli -f "$PWD/cartes/$NAME" --fmt png \
+    --ros-args -p save_map_timeout:=10.0; then
+    echo "Aucune carte reçue : la cartographie tourne-t-elle (./build.sh carte) ?" >&2
+    exit 1
+fi
 timeout 30 ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGraph \
     "{filename: '$PWD/cartes/$NAME'}" >/dev/null
 [[ -f "cartes/$NAME.posegraph" ]] || { echo "cartes/$NAME.posegraph non créé" >&2; exit 1; }
