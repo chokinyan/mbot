@@ -1,0 +1,61 @@
+# Mise en route du rover (Raspberry Pi)
+
+## 1. Préparer le Pi (une seule fois)
+
+```bash
+sudo ./setup_pi.sh     # I2C, port série, GPIO, droits ; coupe le Bluetooth et le SPI
+sudo reboot
+./build.sh run         # compile et lance tout
+```
+
+Un capteur absent n'arrête rien : le programme l'écrit et réessaie.
+Tous les réglages (broches, ports, adresse de l'IMU) sont dans `src/robot/config/robot.yaml`.
+
+## 2. Nœuds et topics
+
+```
+imu ──/imu──┐
+lidar ─/lidar┼─► sensor ──/sensor──► main ──/motor_cmd──► motor ──/speed────► speed ───┐
+ul ───/ul───┘                       ▲   ▲                 │ ▲  └──/angular──► angular ─┼─► Mega
+                         /debug_cmd ┘   └─────/motor──────┘ └───/encoder──── encoder ◄─┘
+```
+
+| Topic | Type | Contenu |
+|---|---|---|
+| `/debug_cmd` | `DriveCmd` | **tes ordres** : `v` (m/s), `omega` (rad/s, + = gauche) |
+| `/debug` | `String` | tout le trafic en texte |
+| `/main` | `RoverState` | qui répond (imu, lidar, ul, mega) et l'ordre en cours |
+| `/sensor` | `Sensors` | résumé des capteurs |
+| `/motor` | `Motors` | état des 6 roues |
+| `/speed`, `/angular` | `MotorState` | consigne d'une roue (m/s, degrés) |
+| `/encoder` | `Encoder` | mesure d'une roue |
+| `/imu`, `/lidar`, `/ul` | `Imu`, `Lidar`, `UltraSon` | mesures brutes |
+
+ID des moteurs : 1 avant droite, 2 milieu droite, 3 arrière droite, 4 avant gauche, 5 milieu gauche,
+6 arrière gauche.
+
+```bash
+ros2 topic echo /main                    # état général
+ros2 topic echo /debug                   # tout
+ros2 topic pub -r 10 /debug_cmd robot_interfaces/msg/DriveCmd "{v: 0.1, omega: 0.0}"
+```
+
+L'ordre doit être répété : 0,5 s sans ordre et le rover s'arrête. Il ne sait pas tourner sur place
+(braquage de 30° au plus, rayon de virage de 0,52 m au moins).
+
+## 3. Ce que l'Arduino Mega doit faire
+
+Le format des trames est dans `src/robot/include/robot/driver/mega_protocol.h`, à inclure tel quel dans
+le programme du Mega (`Serial2`, 115200 bauds).
+
+- Lire `MegaCmd` (20 fois par seconde), renvoyer `MegaState` 20 à 50 fois par seconde.
+- **Couper les 6 moteurs après 500 ms sans trame valide, ou si `MEGA_CMD_ENABLE` est à 0.**
+- Régler la vitesse de chaque roue et inverser le signe des moteurs montés en miroir.
+- Convertir l'angle de la roue en angle du servo (biellette, coins miroir : ID 1 et 6).
+
+## 4. À vérifier sur le vrai rover
+
+- Pont diviseur sur les 3 Echo et sur GPIO15 (3,3 V maximum) **avant** de brancher.
+- `servo_ids` : quelle roue chaque servo S1 à S4 braque (le tableau de brochage ne le dit pas).
+- Où sont UL1, UL2 et UL3 (avant gauche, avant droit, arrière ?).
+- Premiers essais roues en l'air.

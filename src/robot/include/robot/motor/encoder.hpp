@@ -1,21 +1,26 @@
 #pragma once
 
+#include "robot/driver/mega_link.hpp"
+
+#include <memory>
+
 #include <rclcpp/rclcpp.hpp>
-#include <std_msgs/msg/string.hpp>
+#include <robot_interfaces/msg/encoder.hpp>
 
 namespace robot::motor {
 
+// Publie les encodeurs reçus du Mega, un message par roue
 class EncoderNode : public rclcpp::Node {
   public:
-    explicit EncoderNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
+    explicit EncoderNode(std::shared_ptr<driver::MegaLink> link,
+                         const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
   private:
-    // void publish();
-    void on_message(const std_msgs::msg::String &msg);
+    void publish();
 
-    // rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_;
-    // rclcpp::TimerBase::SharedPtr timer_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
+    std::shared_ptr<driver::MegaLink> link_;
+    rclcpp::Publisher<robot_interfaces::msg::Encoder>::SharedPtr pub_;
+    rclcpp::TimerBase::SharedPtr timer_;
 };
 
 } // namespace robot::motor

@@ -1,22 +1,23 @@
 #pragma once
 
+#include "robot/driver/mega_link.hpp"
+
+#include <memory>
+
 #include <rclcpp/rclcpp.hpp>
 #include <robot_interfaces/msg/motor_state.hpp>
-#include <std_msgs/msg/string.hpp>
 
 namespace robot::motor {
 
+// Transmet au Mega la consigne : vitesse des 6 roues
 class SpeedNode : public rclcpp::Node {
   public:
-    explicit SpeedNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
+    explicit SpeedNode(std::shared_ptr<driver::MegaLink> link,
+                       const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
   private:
-    void publish();
-    void on_message(const std_msgs::msg::String &msg);
-
-    rclcpp::Publisher<robot_interfaces::msg::MotorState>::SharedPtr pub_;
-    rclcpp::TimerBase::SharedPtr timer_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
+    std::shared_ptr<driver::MegaLink> link_;
+    rclcpp::Subscription<robot_interfaces::msg::MotorState>::SharedPtr sub_;
 };
 
 } // namespace robot::motor

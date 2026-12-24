@@ -21,5 +21,5 @@ colcon build --symlink-install \
 
 if [[ "${1:-}" == "run" ]]; then
     source install/setup.bash
-    exec ros2 run robot robot
+    exec ros2 run robot robot --ros-args --params-file install/robot/share/robot/config/robot.yaml
 fi

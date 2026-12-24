@@ -1,0 +1,28 @@
+# Réglages du rover, chargés par ./build.sh run.
+# Brochage du Raspberry Pi : tableau « rover pins ». Numéros GPIO (BCM), pas numéros de broche.
+
+/imu:
+  ros__parameters:
+    i2c_device: /dev/i2c-1    # SDA = GPIO2 (broche 3), SCL = GPIO3 (broche 5)
+    i2c_address: 0x4A         # ou 0x4B, voir « i2cdetect -y 1 »
+    magnetometer: true        # false : cap relatif, insensible aux aimants des moteurs
+
+/lidar:
+  ros__parameters:
+    port: /dev/ttyUSB0
+    baudrate: 128000
+    angle_offset_deg: 0.0     # à régler si l'avant du lidar n'est pas l'avant du rover
+
+/ul:
+  ros__parameters:
+    gpio_chip: /dev/gpiochip0
+    #          UL1 UL2 UL3
+    trig_gpio: [17, 10, 5]    # broches 11, 19, 29
+    echo_gpio: [27, 9, 6]     # broches 13, 21, 31, avec un pont diviseur (Echo sort en 5 V)
+
+/motor:
+  ros__parameters:
+    port: /dev/ttyAMA0        # TX = GPIO14 (broche 8), RX = GPIO15 (broche 10, pont diviseur)
+    baudrate: 115200
+    servo_ids: [1, 3, 4, 6]   # À VÉRIFIER : ID de la roue braquée par S1, S2, S3, S4
+    max_speed: 0.3            # m/s
