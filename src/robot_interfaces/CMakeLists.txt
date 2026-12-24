@@ -10,6 +10,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/motor/Encoder.msg"
   "msg/sensor/UltraSon.msg"
   "msg/sensor/Imu.msg"
+  "msg/sensor/Lidar.msg"
   DEPENDENCIES std_msgs
 )
 

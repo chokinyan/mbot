@@ -1,0 +1,126 @@
+#include "robot/driver/bno08x.hpp"
+#include "sim_bno08x.hpp"
+
+#include <cmath>
+#include <functional>
+#include <gtest/gtest.h>
+#include <thread>
+
+using namespace std::chrono_literals;
+using robot::driver::Bno08x;
+using robot::driver::Orientation;
+
+struct SimulatedImu : Bno08x {
+    SimBno08x sim;
+    bool busOpen(const std::string &, int) override { return true; }
+    void busClose() override {}
+    bool busRead(uint8_t *d, size_t n) override { return sim.read(d, n); }
+    bool busWrite(const uint8_t *d, size_t n) override { return sim.write(d, n); }
+
+    // Fait tourner poll() comme le node ; compte les mesures. Faux si poll() abandonne.
+    bool runFor(std::chrono::milliseconds t, int &count, Orientation &o) {
+        const auto end = std::chrono::steady_clock::now() + t;
+        while (std::chrono::steady_clock::now() < end) {
+            if (!poll())
+                return false;
+            if (take(o))
+                ++count;
+            std::this_thread::sleep_for(2ms);
+        }
+        return true;
+    }
+};
+
+TEST(Euler, ConventionRos) {
+    const auto check = [](double r, double p, double y) {
+        const double d = M_PI / 360; // demi-angle, en radians
+        const double cr = cos(r * d), sr = sin(r * d), cp = cos(p * d), sp = sin(p * d);
+        const double cy = cos(y * d), sy = sin(y * d);
+        double roll, pitch, yaw;
+        robot::driver::quaternionToEuler(
+            cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
+            cr * cp * sy - sr * sp * cy, roll, pitch, yaw);
+        EXPECT_NEAR(roll * 180 / M_PI, r, 1e-6);
+        EXPECT_NEAR(pitch * 180 / M_PI, p, 1e-6);
+        EXPECT_NEAR(yaw * 180 / M_PI, y, 1e-6);
+    };
+    check(30, 0, 0);
+    check(0, 10, 0);
+    check(0, 0, 45);
+    check(30, 10, 45);
+    check(-60, -80, -170);
+}
+
+TEST(Bno08x, DemarreMalgreLeSilencePendantLeReset) {
+    SimulatedImu imu;
+    imu.sim.boot_ms = 300;
+    ASSERT_TRUE(imu.begin("", 0x4A)) << imu.error();
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(500ms, count, o));
+    EXPECT_NEAR(count, 25, 4); // 50 Hz
+    EXPECT_NEAR(o.roll_deg, 30, 0.05);
+    EXPECT_NEAR(o.pitch_deg, 10, 0.05);
+    EXPECT_NEAR(o.yaw_deg, 45, 0.05);
+    EXPECT_EQ(o.accuracy, 3);
+    EXPECT_EQ(o.offset_us, -10000); // -12 ms + 2 ms
+    EXPECT_EQ(imu.stats().lost_reports, 0u);
+}
+
+TEST(Bno08x, RapportSansMagnetometre) {
+    SimulatedImu imu;
+    ASSERT_TRUE(imu.begin("", 0x4A, Bno08x::GAME_ROTATION_VECTOR)) << imu.error();
+    EXPECT_EQ(imu.sim.report, 0x08);
+}
+
+TEST(Bno08x, SeReconfigureApresUnResetInattendu) {
+    SimulatedImu imu;
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    imu.sim.reset();
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(500ms, count, o));
+    EXPECT_EQ(imu.stats().resets, 1u);
+    EXPECT_EQ(imu.sim.features, 2);
+    EXPECT_GT(count, 10);
+}
+
+TEST(Bno08x, RefuseUnQuaternionFaux) {
+    SimulatedImu imu;
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    Orientation o;
+    imu.take(o);
+    imu.sim.quat[3] = 0;
+    int count = 0;
+    ASSERT_TRUE(imu.runFor(200ms, count, o));
+    EXPECT_LE(count, 1); // une mesure correcte pouvait déjà attendre
+    EXPECT_GT(imu.stats().bad_reports, 5u);
+}
+
+TEST(Bno08x, CapteurAbsentPuisDebranche) {
+    SimulatedImu imu;
+    imu.sim.present = false;
+    EXPECT_FALSE(imu.begin("", 0x4A));
+    imu.sim.present = true;
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    imu.sim.present = false;
+    int count = 0;
+    Orientation o;
+    EXPECT_FALSE(imu.runFor(1500ms, count, o));
+}
+
+TEST(Bno08x, CapteurMuet) {
+    SimulatedImu imu;
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    imu.sim.mute = true;
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(300ms, count, o));
+    EXPECT_GT(imu.secondsSinceMeasure(), 0.2);
+}
+
+TEST(Bno08x, BusInexistant) {
+    Bno08x imu; // vrai accès matériel
+    EXPECT_FALSE(imu.begin("/dev/i2c-inexistant", 0x4A));
+    EXPECT_NE(imu.error().find("No such file"), std::string::npos);
+}

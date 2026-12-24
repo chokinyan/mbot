@@ -8,6 +8,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include <robot_interfaces/msg/imu.hpp>
+#include <robot_interfaces/msg/lidar.hpp>
 #include <robot_interfaces/msg/motor_state.hpp>
 #include <std_msgs/msg/string.hpp>
 
@@ -26,6 +27,20 @@ std::string to_text(const robot_interfaces::msg::MotorState &in) {
 std::string to_text(const robot_interfaces::msg::Imu &in) {
     return "roll=" + std::to_string(in.roll) + " pitch=" + std::to_string(in.pitch) +
            " yaw=" + std::to_string(in.yaw) + " calibration=" + std::to_string(in.calibration);
+}
+
+std::string to_text(const robot_interfaces::msg::Lidar &in) {
+    int valid = 0;
+    float nearest = 0;
+    for (const float range : in.ranges_m) {
+        if (range <= 0)
+            continue;
+        ++valid;
+        if (nearest == 0 || range < nearest)
+            nearest = range;
+    }
+    return "freq=" + std::to_string(in.scan_frequency_hz) + " mesures=" + std::to_string(valid) +
+           "/" + std::to_string(in.ranges_m.size()) + " plus_proche=" + std::to_string(nearest);
 }
 
 template <typename MsgT>
@@ -48,6 +63,8 @@ void relay(const Node::SharedPtr &node, const std::string &output,
             subs.push_back(relay_one<robot_interfaces::msg::MotorState>(node, pub, input));
         } else if (input == robot::IMU_TOPIC) {
             subs.push_back(relay_one<robot_interfaces::msg::Imu>(node, pub, input));
+        } else if (input == robot::LIDAR_TOPIC) {
+            subs.push_back(relay_one<robot_interfaces::msg::Lidar>(node, pub, input));
         } else {
             subs.push_back(relay_one<msg::String>(node, pub, input));
         }
