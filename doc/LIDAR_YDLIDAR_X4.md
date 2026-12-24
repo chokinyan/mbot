@@ -299,7 +299,7 @@ Un tour = tous les échantillons entre deux paquets « zéro ».
 
 ## 10. Intégration dans ton projet ROS 2
 
-Ton node actuel ([lidar.cpp](src/robot/src/sensor/lidar.cpp)) publie un `std_msgs/String` vide sur `"lidar"` toutes les 20 ms.
+Ton node actuel ([lidar.cpp](../src/robot/src/sensor/lidar.cpp)) publie un `std_msgs/String` vide sur `"lidar"` toutes les 20 ms.
 Pour le vrai lidar :
 
 1. **Un type de message dédié** (voir [CREER_UN_TYPE.md](CREER_UN_TYPE.md)). Proposition, dans `src/robot_interfaces/msg/sensor/Lidar.msg` :
@@ -311,19 +311,19 @@ Pour le vrai lidar :
    float32[] ranges_m            # une valeur par case, 0 = pas de mesure
    ```
 
-   N'oublie pas de le lister dans `rosidl_generate_interfaces` de [src/robot_interfaces/CMakeLists.txt](src/robot_interfaces/CMakeLists.txt)
+   N'oublie pas de le lister dans `rosidl_generate_interfaces` de [src/robot_interfaces/CMakeLists.txt](../src/robot_interfaces/CMakeLists.txt)
    et de changer le publisher dans `lidar.hpp` / `lidar.cpp`.
-2. **Le relais** dans [main.cpp](src/robot/src/main.cpp) : ajoute une surcharge `to_text` pour ce type
+2. **Le relais** dans [main.cpp](../src/robot/src/main.cpp) : ajoute une surcharge `to_text` pour ce type
    (par exemple « nombre de points valides, distance minimale ») et une branche `else if` pour le topic du lidar,
    comme tu l'as pour `imu` et `speed`. Sans ça, `/sensor` ne saura pas afficher ce type.
-3. **Ajoute un nom de topic** dans [node.hpp](src/robot/include/robot/node.hpp) (comme `IMU_TOPIC`) plutôt que d'écrire `"lidar"` à la main.
+3. **Ajoute un nom de topic** dans [node.hpp](../src/robot/include/robot/node.hpp) (comme `IMU_TOPIC`) plutôt que d'écrire `"lidar"` à la main.
 4. **Membres à ajouter** : le descripteur du port (`int fd_ = -1;` à fermer dans le destructeur), le tampon d'octets, le tour en cours.
 5. **Le timer** reste utile, mais pour **lire** le port (par exemple toutes les 5 à 10 ms, en vidant tout ce qui est disponible),
    pas pour publier. La publication se fait **quand un tour est complet**.
 6. **QoS** : `SensorDataQoS()` (best effort) côté publisher et côté abonné.
 7. **Robustesse** : si le lidar est débranché ou si `read` échoue, log limité (`RCLCPP_WARN_THROTTLE`), ferme le port et retente de temps en temps.
    Le node ne doit pas faire tomber les autres.
-8. Si tu ajoutes un fichier `.cpp`, déclare-le dans `add_library(robot_nodes ...)` de [CMakeLists.txt](src/robot/CMakeLists.txt).
+8. Si tu ajoutes un fichier `.cpp`, déclare-le dans `add_library(robot_nodes ...)` de [CMakeLists.txt](../src/robot/CMakeLists.txt).
 
 Une fois le lidar en marche, tu peux vérifier tes mesures avec un bon repère : un mur à une distance mesurée au mètre.
 

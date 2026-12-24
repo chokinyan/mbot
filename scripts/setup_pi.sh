@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prépare le Raspberry Pi 4 (Ubuntu 24.04) pour le rover : I2C, port série, GPIO, droits.
-#   sudo ./setup_pi.sh     puis redémarrer
+#   sudo ./scripts/setup_pi.sh     puis redémarrer
 # Peut être relancé sans risque. Originaux gardés en *.avant-rover.
 set -euo pipefail
 

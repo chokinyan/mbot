@@ -1,14 +1,16 @@
 # BNO08x (carte GY-BNO08X) — guide d'utilisation en I2C
 
 Ce guide est une **référence** pour coder toi-même le driver : câblage, protocole, formats d'octets,
-formules, pièges et plan d'étapes. Il ne contient **pas** de driver tout fait.
+formules, pièges et plan d'étapes. La section 10 donne en plus un code de référence complet : tu peux coder
+le tien et t'en servir pour comparer.
 
 > **Statut de vérification (à lire).**
-> Le protocole (en-têtes, canaux, commandes, formats des rapports, formules d'angles) a été **relu dans le code
+> Le protocole (en-têtes, canaux, commandes, formats des rapports) a été **relu dans le code
 > source officiel de Ceva** (bibliothèque C « SH-2 », dépôt `ceva-dsp/sh2`, licence Apache 2.0).
 > Le code de la section 10 compile sans avertissement et a été testé, mais **contre un capteur simulé**, pas contre
-> un vrai BNO08x. Ce que je n'ai **pas** pu vérifier (fiche technique illisible, pas de capteur) est marqué
-> **⚠ à vérifier** : brochage et modes PS0/PS1, contenu du paquet d'annonce, repère « monde », valeurs des
+> un vrai BNO08x. Les formules d'angles, les axes et le repère « monde » ont été vérifiés dans la **fiche technique** BNO08X
+> (v1.17, section 9 de ce guide). Ce que je n'ai **pas** vérifié (pas de capteur, pages non relues) est marqué
+> **⚠ à vérifier** : brochage et modes PS0/PS1, contenu du paquet d'annonce, valeurs des
 > paramètres de certaines commandes. Le conseil I2C 400 kHz sur Raspberry Pi vient du guide Adafruit.
 > Liens des documents officiels en section 15.
 
@@ -165,6 +167,7 @@ Exemple, reset logiciel (canal 1, contenu `0x01`), longueur 5 :
    Prévois plutôt 1 s de marge, puis **lis des paquets en boucle** avec un timeout global.
    Tu vas recevoir, dans le désordre selon la version :
    - le paquet d'**annonce** sur le canal 0 (long, il décrit les canaux) ;
+   - un message d'initialisation non demandé sur le canal 2 (fiche technique, page 43) : tu peux l'ignorer ;
    - un message sur le canal 1 dont le contenu commence par `0x01` : **« reset terminé »**.
 4. Vide tout ce qui reste jusqu'à ce que la lecture te dise « rien à lire ».
 5. (Optionnel mais très pratique pour tester la liaison) Envoie la **demande d'ID produit**, canal 2 :
@@ -300,33 +303,54 @@ seul octet rend tout le reste faux.
 
 ## 9. Du quaternion aux angles (roll, pitch, yaw)
 
-Avec `w = réel`, `x = i`, `y = j`, `z = k` (valeurs déjà divisées par 2^14), voici les formules de la **bibliothèque
-officielle Ceva** (`euler.c`) :
+Avec `w = réel`, `x = i`, `y = j`, `z = k` (valeurs déjà divisées par 2^14), utilise les formules classiques
+**Z-Y-X**, celles de [Wikipedia](https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles) :
 
 ```
-yaw   = atan2( 2(x·y - w·z) ,  2w² + 2y² - 1 )
-pitch = asin ( clamp( 2(y·z + w·x) , -1 , 1 ) )
-roll  = atan2( -2(x·z) + 2(w·y) ,  2w² + 2z² - 1 )
+roll  = atan2( 2(w·x + y·z) ,  1 - 2(x² + y²) )
+pitch = asin ( clamp( 2(w·y - x·z) , -1 , 1 ) )
+yaw   = atan2( 2(w·z + x·y) ,  1 - 2(y² + z²) )
 ```
 
+- Les bibliothèques [SparkFun](https://github.com/sparkfun/SparkFun_BNO08x_Arduino_Library) et
+  [Adafruit](https://github.com/adafruit/Adafruit_BNO08x) pour le BNO08x utilisent ces mêmes formules.
+- `roll` tourne autour de **X**, `pitch` autour de **Y**, `yaw` autour de **Z**, dans le sens de la main droite.
+  C'est la convention de ROS (REP 103 : X vers l'avant, Y vers la gauche, Z vers le haut).
 - Résultat en **radians** : multiplie par `180 / π` pour des degrés.
-- Pense au `clamp` dans le `asin` : une valeur de 1,0000001 due aux arrondis donnerait `NaN`.
-- **Les noms ne sont pas ceux de l'aéronautique.** Ces formules s'obtiennent à partir de la matrice de rotation :
-  `yaw` tourne autour de l'axe **Z** (vertical quand la carte est à plat), `pitch` autour de **X** et `roll` autour de **Y**.
-  En aéronautique, c'est le roll qui tourne autour de X et le pitch autour de Y.
-- **Le signe du yaw est inversé** par rapport à la règle de la main droite : pour un quaternion de rotation `+θ` autour de Z,
-  ces formules donnent `yaw = -θ`.
-- Même quaternion, autre convention, **autres nombres** : le quaternion de roll 30°, pitch 10°, yaw 45° en convention
-  aéronautique donne, avec les formules ci-dessus, `roll = 11,5°`, `pitch = 29,5°`, `yaw = -39,3°`. Ce n'est pas un bug,
-  c'est un autre repère d'axes. **Choisis une convention et garde-la partout** (driver, message, affichage).
-- Autour de pitch = ±90°, les angles deviennent ambigus (« blocage de cardan »). Si ton robot ne se retourne pas, ce n'est pas un problème.
+- Pense au `clamp` dans le `asin` : une valeur de 1,0000001 due aux arrondis donnerait `NaN`. Wikipedia donne aussi une
+  forme avec `atan2` et deux racines carrées pour le pitch : même résultat, un peu plus précise près de ±90°.
+- Autour de pitch = ±90°, roll et yaw deviennent ambigus (« blocage de cardan »). Si ton robot ne se retourne pas, ce n'est pas un problème.
 - Le yaw saute de +180° à -180° : ne calcule pas une différence d'angles sans ramener le résultat dans [-180°, 180°].
-- **Repère « monde »** (X vers l'est, Y vers le nord, Z vers le haut ?) : **⚠ à vérifier** dans le SH-2 Reference Manual
-  (section « Rotation Vector »). Le code officiel ne le précise pas.
-  Les axes **du capteur** sont dessinés sur la carte : si tu la montes dans un autre sens, c'est à toi
-  de corriger l'orientation (rotation du quaternion ou échange d'axes).
-- Test physique, indispensable : carte à plat et immobile, les angles sont proches de 0. Penche-la de 90° autour de son
-  axe X : l'angle qui bouge est `pitch`. Autour de Y : c'est `roll`. Tourne-la à plat : c'est `yaw`.
+
+**Ce que dit le fabricant** ([fiche technique](https://www.ceva-ip.com/wp-content/uploads/BNO080_085-Datasheet.pdf)
+BNO08X v1.17) :
+
+- **Ordre des rotations** (page 21) : yaw autour de Z (±180°), puis pitch autour de Y (±90°), puis roll autour de X
+  (±180°). C'est exactement l'ordre Z-Y-X des formules ci-dessus. La page décrit le mode UART-RVC, où le capteur calcule
+  lui-même ces trois angles.
+- **Sens** (page 40, figure 4-1) : un angle est positif dans le sens inverse des aiguilles d'une montre. Sur la puce posée
+  à plat, point gravé en haut à gauche : X vers la droite, Y vers le fond (loin de toi), Z vers le haut.
+- **Repère « monde »** (pages 41 et 42) : **X vers l'est, Y vers le nord, Z vers le haut**. Capteur aligné ainsi, le
+  quaternion vaut `w = 1, x = y = z = 0`, donc yaw = 0 quand l'axe X pointe vers l'est. C'est aussi la convention de ROS.
+  Avec le *game rotation vector* (sans magnétomètre), le yaw n'a pas de référence au nord.
+
+**Attention au code `euler.c`** de la bibliothèque Ceva : ses formules sont différentes (ordre Z-X-Y, yaw de signe
+opposé). Une rotation de +30° de la carte donne :
+
+| Rotation de +30° autour de | Formules ci-dessus | `euler.c` |
+|---|---|---|
+| X | **roll** = 30 | **pitch** = 30 |
+| Y | **pitch** = 30 | **roll** = 30 |
+| Z | **yaw** = 30 | **yaw** = -30 |
+
+Pour un robot ROS, prends les formules Z-Y-X et ne mélange jamais des lignes des deux jeux.
+
+- **Montage** : mets l'axe X du capteur vers l'avant du robot, Y vers la gauche et Z vers le haut. Sinon, corrige
+  l'orientation dans ton code (rotation du quaternion ou échange d'axes), ou dans le capteur (enregistrement
+  « system orientation » `0x2D3E`, table des cas en page 41).
+- Test physique, indispensable : carte à plat et immobile, roll et pitch sont proches de 0. Penche-la autour de son
+  axe X : c'est `roll` qui bouge. Autour de Y : `pitch`. Tourne-la à plat dans le sens inverse des aiguilles d'une montre
+  (vue de dessus) : `yaw` doit augmenter.
 
 ## 10. Le code de communication, pas à pas
 
@@ -472,14 +496,15 @@ inline size_t reportLength(uint8_t id) {
     }
 }
 
-// Quaternion -> angles, formules de la bibliothèque officielle Ceva (euler.c). Résultat en radians.
+// Quaternion -> angles, ordre Z-Y-X (formules de Wikipedia, convention ROS). Résultat en radians.
+// r = partie réelle (w) ; i, j, k = x, y, z. roll tourne autour de X, pitch autour de Y, yaw autour de Z.
 inline void toEuler(double r, double i, double j, double k, double &roll, double &pitch, double &yaw) {
-    yaw = std::atan2(2 * i * j - 2 * r * k, 2 * r * r + 2 * j * j - 1);
-    double a = 2 * j * k + 2 * r * i;
+    roll = std::atan2(2 * (r * i + j * k), 1 - 2 * (i * i + j * j));
+    double a = 2 * (r * j - i * k);
     if (a > 1) a = 1;
     if (a < -1) a = -1;
     pitch = std::asin(a);
-    roll = std::atan2(-2 * i * k + 2 * r * j, 2 * r * r + 2 * k * k - 1);
+    yaw = std::atan2(2 * (r * k + i * j), 1 - 2 * (j * j + k * k));
 }
 ```
 
@@ -917,7 +942,7 @@ Points à noter :
 - Ton `Imu.msg` contient `roll`, `pitch`, `yaw` et `calibration` : ici, les angles sont publiés en **degrés** et `calibration`
   reçoit la précision de 0 à 3.
 
-Ce que ça donne (avec le capteur simulé, sorties réelles) :
+Ce que ça donne (avec le capteur simulé, posé à roll 30°, pitch 10°, yaw 45° ; sorties réelles) :
 
 ```bash
 ros2 topic echo /imu
@@ -926,12 +951,12 @@ ros2 topic echo /imu
 ```
 header:
   stamp:
-    sec: 1797612820
-    nanosec: 98030561
+    sec: 1798063437
+    nanosec: 764191321
   frame_id: imu_link
-roll: 11.508468741780456
-pitch: 29.4989279621771
-yaw: -39.27619794375791
+roll: 30.00023269473469
+pitch: 10.000042958808287
+yaw: 45.00138063977868
 calibration: 3
 ---
 ```
@@ -948,7 +973,7 @@ average rate: 50.004
 Sur `/sensor` et `/main`, le relais affiche :
 
 ```
-data: 'imu: roll=11.508469 pitch=29.498928 yaw=-39.276198 calibration=3'
+data: 'imu: roll=30.000233 pitch=10.000043 yaw=45.001381 calibration=3'
 ```
 
 Dans les situations de panne, le node continue et les autres nodes aussi (par exemple `/speed` reste à 50 Hz) :
@@ -983,8 +1008,11 @@ Dans les situations de panne, le node continue et les autres nodes aussi (par ex
 **Vérifié dans le code source officiel Ceva** (bibliothèque `sh2`) : format de l'en-tête (longueur sur 15 bits, bit de
 continuation, canal, numéro de séquence par canal), numéros de canaux 1 à 5, commandes du canal 1 (reset `01`, réponse
 « reset terminé » `01`), tous les identifiants du canal 2 (`F9`, `F8`, `FD`, `FC`, `FB`, `FA`, `F2`, `F1`), le format de
-Set Feature (17 octets), les longueurs et Q-points des rapports, le calcul du délai, les formules d'angles, les tailles
+Set Feature (17 octets), les longueurs et Q-points des rapports, le calcul du délai, les tailles
 maximales (1024 octets reçus, 128 envoyés), et le fait qu'il faut **reconfigurer les capteurs après un reset**.
+
+**Vérifié par le calcul** : les formules d'angles Z-Y-X de la section 9 (rotations pures autour de X, Y, Z et
+100 000 orientations au hasard).
 
 **Testé** : compilation sans avertissement ; 7 scénarios contre le capteur simulé (fonctionnement normal, rafales de
 paquets, rapports perdus, quaternion à la norme fausse, reset spontané, capteur muet, capteur absent), tous réussis ;
@@ -997,7 +1025,7 @@ puis dans le node ROS (publication à 50 Hz, reprise après un reset, node qui s
 - si le capteur envoie toujours le `FC` après un Set Feature ;
 - les temps de démarrage réels, le comportement de l'horloge I2C sur Raspberry Pi (voir le conseil 400 kHz, section 3) ;
 - la valeur réelle d'une lecture à vide (le code officiel ne traite que la longueur 0) ;
-- le repère « monde » et les signes des angles (section 9).
+- les axes et les signes des angles sur **ta** carte montée (test physique de la section 9).
 
 Les premiers essais réels sont les étapes 1 à 6 du plan (section 14) : si ton premier `begin()` échoue, la trace de la
 section 10.2 sert de modèle pour comparer avec ce que **ton** capteur renvoie.
@@ -1041,13 +1069,13 @@ section 10.2 sert de modèle pour comparer avec ce que **ton** capteur renvoie.
 Le code complet du driver et du node est en **10.3 et 10.4** ; cette section résume les choix à faire.
 
 Ce que tu as déjà :
-- le node [imu.cpp](src/robot/src/sensor/imu.cpp) / [imu.hpp](src/robot/include/robot/sensor/imu.hpp) qui publie sur `/imu` à 20 ms ;
-- `robot::IMU_TOPIC` dans [node.hpp](src/robot/include/robot/node.hpp) ;
-- le relais dans [main.cpp](src/robot/src/main.cpp), qui transforme un `Imu` en texte pour `/sensor` et `/main`.
+- le node [imu.cpp](../src/robot/src/sensor/imu.cpp) / [imu.hpp](../src/robot/include/robot/sensor/imu.hpp) qui publie sur `/imu` à 20 ms ;
+- `robot::IMU_TOPIC` dans [node.hpp](../src/robot/include/robot/node.hpp) ;
+- le relais dans [main.cpp](../src/robot/src/main.cpp), qui transforme un `Imu` en texte pour `/sensor` et `/main`.
 
 Ce qu'il reste à décider / écrire :
 
-1. **Le type du message.** Vérifie que [Imu.msg](src/robot_interfaces/msg/sensor/Imu.msg) contient les champs que `to_text`
+1. **Le type du message.** Vérifie que [Imu.msg](../src/robot_interfaces/msg/sensor/Imu.msg) contient les champs que `to_text`
    de `main.cpp` utilise (`roll`, `pitch`, `yaw`, `calibration`). Si tu en retires, adapte `to_text`, sinon
    le projet ne compile plus. Ajoute les champs dont tu as besoin (par exemple un quaternion `qx qy qz qw`)
    et recompile avec `./build.sh`.
@@ -1065,7 +1093,7 @@ Ce qu'il reste à décider / écrire :
    Ne bloque pas dans cette fonction : ton executor est mono-thread, et tous tes autres nodes tournent avec.
 5. **Capteur absent ou en erreur.** Ne plante pas, ne spamme pas : utilise `RCLCPP_WARN_THROTTLE` ou
    `RCLCPP_ERROR_THROTTLE` (par exemple une fois par seconde), et retente l'initialisation de temps en temps.
-6. **Si tu ajoutes un fichier `.cpp`**, déclare-le dans `add_library(robot_nodes ...)` de [CMakeLists.txt](src/robot/CMakeLists.txt).
+6. **Si tu ajoutes un fichier `.cpp`**, déclare-le dans `add_library(robot_nodes ...)` de [CMakeLists.txt](../src/robot/CMakeLists.txt).
 7. **QoS** : tu publies déjà en `SensorDataQoS()` (best effort). Garde-le côté abonné aussi, sinon un
    abonné « fiable » ne recevra rien.
 

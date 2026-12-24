@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// Driver série du YDLIDAR X4, sans ROS. Voir LIDAR_YDLIDAR_X4.md.
+// Driver série du YDLIDAR X4, sans ROS. Voir doc/LIDAR_YDLIDAR_X4.md.
 namespace robot::driver {
 
 struct LidarPoint {

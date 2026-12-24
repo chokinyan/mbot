@@ -6,7 +6,7 @@
 #include <deque>
 #include <vector>
 
-// BNO08x simulé, vu du bus I2C. Écrit d'après IMU_BNO08X.md : il ne remplace pas un essai réel.
+// BNO08x simulé, vu du bus I2C. Écrit d'après doc/IMU_BNO08X.md : il ne remplace pas un essai réel.
 struct SimBno08x {
     using Clock = std::chrono::steady_clock;
 

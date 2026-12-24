@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-// Driver I2C du BNO08x (protocole SHTP / SH-2), sans ROS. Voir IMU_BNO08X.md.
+// Driver I2C du BNO08x (protocole SHTP / SH-2), sans ROS. Voir doc/IMU_BNO08X.md.
 // Toutes les fonctions peuvent attendre le capteur : à utiliser depuis un thread dédié.
 namespace robot::driver {
 

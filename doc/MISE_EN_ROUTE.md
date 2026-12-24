@@ -3,7 +3,7 @@
 ## 1. Préparer le Pi (une seule fois)
 
 ```bash
-sudo ./setup_pi.sh     # I2C, port série, GPIO, droits ; coupe le Bluetooth et le SPI
+sudo ./scripts/setup_pi.sh     # I2C, port série, GPIO, droits ; coupe le Bluetooth et le SPI
 sudo reboot
 ./build.sh run         # compile et lance tout
 ```

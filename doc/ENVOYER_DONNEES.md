@@ -57,7 +57,7 @@ Pour l'utiliser en C++, tu inclus le fichier généré (nom en minuscules avec d
 
 ### Étape 2 — Déclarer le « publisher » dans la classe
 
-Dans [speed.hpp](src/robot/include/robot/motor/speed.hpp) :
+Dans [speed.hpp](../src/robot/include/robot/motor/speed.hpp) :
 
 ```cpp
 rclcpp::Publisher<robot_interfaces::msg::MotorState>::SharedPtr pub_;   // l'objet qui envoie
@@ -66,14 +66,14 @@ rclcpp::TimerBase::SharedPtr timer_;                                    // le mi
 
 ### Étape 3 — Le créer dans le constructeur
 
-Dans [speed.cpp](src/robot/src/motor/speed.cpp) :
+Dans [speed.cpp](../src/robot/src/motor/speed.cpp) :
 
 ```cpp
 pub_ = create_publisher<robot_interfaces::msg::MotorState>(robot::SPEED_TOPIC, rclcpp::SensorDataQoS());
 timer_ = create_wall_timer(20ms, [this]() { publish(); });
 ```
 
-- `robot::SPEED_TOPIC` : le **nom du topic** (`"speed"`), défini une seule fois dans [node.hpp](src/robot/include/robot/node.hpp).
+- `robot::SPEED_TOPIC` : le **nom du topic** (`"speed"`), défini une seule fois dans [node.hpp](../src/robot/include/robot/node.hpp).
 - `rclcpp::SensorDataQoS()` : la « politique de livraison » (section 8).
 - `create_wall_timer(20ms, ...)` : appelle `publish()` toutes les 20 ms, soit **50 fois par seconde**.
 
@@ -216,7 +216,7 @@ data: 'angular: from angular'
 ```
 
 `/main` mélange tout : capteurs et moteurs. Chaque ligne commence par **le nom du topic d'origine**, suivi du contenu.
-Ce texte est fabriqué par les fonctions `to_text` de [main.cpp](src/robot/src/main.cpp) : c'est là que tu décides
+Ce texte est fabriqué par les fonctions `to_text` de [main.cpp](../src/robot/src/main.cpp) : c'est là que tu décides
 comment un type est affiché. `lidar:` et `ultrason:` sont vides parce que ces nodes publient pour l'instant un texte vide.
 
 ### La fréquence : `ros2 topic hz`
@@ -330,7 +330,7 @@ accolades, au format `nom: valeur`. Pour un champ imbriqué (le `header`), tu pe
 
 ## 5. Recevoir une donnée (l'abonnement)
 
-Le côté inverse, dans [speed.cpp](src/robot/src/motor/speed.cpp) :
+Le côté inverse, dans [speed.cpp](../src/robot/src/motor/speed.cpp) :
 
 ```cpp
 sub_ = create_subscription<std_msgs::msg::String>(

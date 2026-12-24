@@ -1,0 +1,32 @@
+# mbot : le rover, côté Raspberry Pi
+
+ROS 2 Jazzy, C++. Le programme de l'Arduino Mega n'est pas dans ce dépôt.
+
+```bash
+./build.sh          # compiler
+./build.sh run      # compiler et lancer le rover
+./build.sh carte    # cartographier, dans un 2e terminal
+```
+
+| Dossier | Contenu |
+|---|---|
+| `src/robot/` | les nœuds et les drivers ; réglages dans `config/robot.yaml` |
+| `src/robot_interfaces/` | nos types de messages |
+| `src/robot_mapping/` | la cartographie |
+| `scripts/` | préparation du Pi, sauvegarde d'une carte |
+| `doc/` | toute la documentation (versions PDF des guides dans `doc/pdf/`) |
+
+## Documentation
+
+**À jour, pour utiliser le rover**
+- [Mise en route](doc/MISE_EN_ROUTE.md) : préparer le Pi, topics, conduite, échanges avec le Mega
+- [Cartographie](doc/CARTOGRAPHIE.md) : faire une carte, comment ça marche, réglages
+
+**Guides pour comprendre** (écrits avant le code actuel : certains extraits, comme le relais de `main.cpp`,
+ont changé depuis)
+- [Le projet de zéro](doc/DOC.md)
+- [Créer un type de message](doc/CREER_UN_TYPE.md)
+- [Envoyer des données](doc/ENVOYER_DONNEES.md)
+- [IMU BNO08x](doc/IMU_BNO08X.md)
+- [Lidar YDLIDAR X4](doc/LIDAR_YDLIDAR_X4.md)
+- [ROS 2 en C++](<doc/Doc ROS 2 C++ (rclcpp) — Jazzy.md>)
