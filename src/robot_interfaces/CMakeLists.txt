@@ -12,6 +12,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/motor/Motors.msg"
   "msg/sensor/UltraSon.msg"
   "msg/sensor/Imu.msg"
+  "msg/sensor/ImuMotion.msg"
+  "msg/sensor/ImuEvent.msg"
   "msg/sensor/Lidar.msg"
   "msg/sensor/Sensors.msg"
   "msg/RoverState.msg"

@@ -14,6 +14,8 @@ inline constexpr const char *ANGULAR_TOPIC = "angular";
 
 // Mesures : imu / lidar / ul -> sensor -> main, encoder -> motor -> main
 inline constexpr const char *IMU_TOPIC = "imu";
+inline constexpr const char *IMU_MOTION_TOPIC = "imu_motion";
+inline constexpr const char *IMU_EVENT_TOPIC = "imu_event";
 inline constexpr const char *LIDAR_TOPIC = "lidar";
 inline constexpr const char *UL_TOPIC = "ul";
 inline constexpr const char *ENCODER_TOPIC = "encoder";

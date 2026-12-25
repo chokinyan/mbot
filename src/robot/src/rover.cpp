@@ -8,6 +8,8 @@ using namespace std::chrono_literals;
 namespace robot {
 
 RoverNode::RoverNode(const rclcpp::NodeOptions &options) : Node("main", options) {
+    stop_if_lifted_ = declare_parameter("stop_if_lifted", true);
+    lift_ = LiftDetector(declare_parameter("tipped_deg", 45.0));
     cmd_sub_ = create_subscription<robot_interfaces::msg::DriveCmd>(
         DEBUG_CMD_TOPIC, 10, [this](const robot_interfaces::msg::DriveCmd &msg) {
             command_ = msg;
@@ -35,20 +37,34 @@ void RoverNode::update() {
         return t != Clock::time_point{} && time - t < 500ms;
     };
 
+    const bool sensors = fresh(sensors_time_);
+    const bool imu = sensors && sensors_.imu_ok; // IMU muette : ni porté ni renversé
+    lift_.update(time, imu && sensors_.moving, imu ? sensors_.tilt_deg : 0.0, was_stopped_);
+
     robot_interfaces::msg::DriveCmd order; // zéro : arrêt
     if (fresh(command_time_))
         order = command_;
+    if (stop_if_lifted_ && lift_.lifted()) {
+        if (order.v != 0 || order.omega != 0)
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+                                 "Rover %s (penché de %.0f degrés) : ordre ignoré "
+                                 "(réglage stop_if_lifted)",
+                                 lift_.tipped() ? "renversé" : "porté", sensors_.tilt_deg);
+        order = robot_interfaces::msg::DriveCmd();
+    }
+    was_stopped_ = order.v == 0 && order.omega == 0;
     order.header.stamp = now();
     motor_pub_->publish(order);
 
-    const bool sensors = fresh(sensors_time_);
     robot_interfaces::msg::RoverState state;
     state.header.stamp = order.header.stamp;
-    state.imu_ok = sensors && sensors_.imu_ok;
+    state.imu_ok = imu;
     state.lidar_ok = sensors && sensors_.lidar_ok;
     state.ul_ok = sensors && std::all_of(sensors_.ul_ok.begin(), sensors_.ul_ok.end(),
                                          [](bool ok) { return ok; });
     state.mega_ok = fresh(motors_time_) && motors_.ok;
+    state.lifted = lift_.lifted();
+    state.tipped = lift_.tipped();
     state.v = order.v;
     state.omega = order.omega;
     state_pub_->publish(state);

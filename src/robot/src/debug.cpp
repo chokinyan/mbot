@@ -6,6 +6,8 @@
 #include <robot_interfaces/msg/drive_cmd.hpp>
 #include <robot_interfaces/msg/encoder.hpp>
 #include <robot_interfaces/msg/imu.hpp>
+#include <robot_interfaces/msg/imu_event.hpp>
+#include <robot_interfaces/msg/imu_motion.hpp>
 #include <robot_interfaces/msg/lidar.hpp>
 #include <robot_interfaces/msg/motor_state.hpp>
 #include <robot_interfaces/msg/motors.hpp>
@@ -50,6 +52,14 @@ void print(std::ostream &out, const msg::Imu &in) {
         << " calibration=" << int(in.calibration);
 }
 
+void print(std::ostream &out, const msg::ImuMotion &in) {
+    out << "bouge=" << yes(in.moving) << " penche=" << in.tilt_deg << " gyro=" << in.gyro[0] << ' '
+        << in.gyro[1] << ' ' << in.gyro[2] << " accel=" << in.accel[0] << ' ' << in.accel[1] << ' '
+        << in.accel[2] << " stabilite=" << int(in.stability);
+}
+
+void print(std::ostream &out, const msg::ImuEvent &in) { out << in.text; }
+
 void print(std::ostream &out, const msg::Lidar &in) {
     int valid = 0;
     for (const float range : in.ranges_m)
@@ -62,7 +72,8 @@ void print(std::ostream &out, const msg::UltraSon &in) {
 }
 
 void print(std::ostream &out, const msg::Sensors &in) {
-    out << "imu=" << yes(in.imu_ok) << " yaw=" << in.yaw << " lidar=" << yes(in.lidar_ok)
+    out << "imu=" << yes(in.imu_ok) << " yaw=" << in.yaw << " penche=" << in.tilt_deg
+        << " bouge=" << yes(in.moving) << " lidar=" << yes(in.lidar_ok)
         << " proche=" << in.lidar_nearest_m << " m a " << in.lidar_nearest_deg << " deg ul=";
     for (size_t i = 0; i < in.ul_mm.size(); ++i)
         out << (in.ul_ok[i] ? std::to_string(in.ul_mm[i]) : "absent") << ' ';
@@ -70,7 +81,8 @@ void print(std::ostream &out, const msg::Sensors &in) {
 
 void print(std::ostream &out, const msg::RoverState &in) {
     out << "imu=" << yes(in.imu_ok) << " lidar=" << yes(in.lidar_ok) << " ul=" << yes(in.ul_ok)
-        << " mega=" << yes(in.mega_ok) << " v=" << in.v << " omega=" << in.omega;
+        << " mega=" << yes(in.mega_ok) << " porte=" << yes(in.lifted)
+        << " renverse=" << yes(in.tipped) << " v=" << in.v << " omega=" << in.omega;
 }
 
 } // namespace
@@ -101,6 +113,8 @@ DebugNode::DebugNode(const rclcpp::NodeOptions &options) : Node("debug", options
     relay<msg::Encoder>(ENCODER_TOPIC);
     relay<msg::Sensors>(SENSOR_TOPIC);
     relay<msg::Imu>(IMU_TOPIC);
+    relay<msg::ImuMotion>(IMU_MOTION_TOPIC);
+    relay<msg::ImuEvent>(IMU_EVENT_TOPIC);
     relay<msg::Lidar>(LIDAR_TOPIC);
     relay<msg::UltraSon>(UL_TOPIC);
 }

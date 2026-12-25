@@ -20,6 +20,7 @@ ROS 2 Jazzy, C++. Le programme de l'Arduino Mega n'est pas dans ce dépôt.
 
 **À jour, pour utiliser le rover**
 - [Mise en route](doc/MISE_EN_ROUTE.md) : préparer le Pi, topics, conduite, échanges avec le Mega
+- [Fonctions de l'IMU](doc/FONCTIONS_IMU.md) : porté, renversé, secoué, tapé... et calibration
 - [Cartographie](doc/CARTOGRAPHIE.md) : faire une carte, comment ça marche, réglages
 
 **Guides pour comprendre** (écrits avant le code actuel : certains extraits, comme le relais de `main.cpp`,

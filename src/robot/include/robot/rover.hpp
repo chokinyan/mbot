@@ -1,5 +1,7 @@
 #pragma once
 
+#include "robot/lift.hpp"
+
 #include <rclcpp/rclcpp.hpp>
 #include <robot_interfaces/msg/drive_cmd.hpp>
 #include <robot_interfaces/msg/motors.hpp>
@@ -22,6 +24,8 @@ class RoverNode : public rclcpp::Node {
     robot_interfaces::msg::DriveCmd command_;
     robot_interfaces::msg::Sensors sensors_;
     robot_interfaces::msg::Motors motors_;
+    bool stop_if_lifted_ = true, was_stopped_ = true;
+    LiftDetector lift_;
     Clock::time_point command_time_{}, sensors_time_{}, motors_time_{};
 
     rclcpp::Subscription<robot_interfaces::msg::DriveCmd>::SharedPtr cmd_sub_;

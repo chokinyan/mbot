@@ -103,6 +103,7 @@ Dans `src/robot/config/robot.yaml` : `angle_offset_deg` si le lidar n'est pas to
 | Symptôme | À vérifier |
 |---|---|
 | Pas de `/map` | `ros2 topic hz /lidar`, puis `/scan`, puis `ros2 run tf2_ros tf2_echo odom base_link` |
+| « Rover porté : carte en pause » | normal quand on le soulève ; sinon voir [FONCTIONS_IMU.md](FONCTIONS_IMU.md) |
 | « Pas d'encodeurs » | le Mega ne répond pas : relancer avec `roues:=false` |
 | « Rover penché » alors qu'il est à plat | l'IMU n'est pas montée à plat : `ros2 topic echo /imu` |
 | Murs en double quand il tourne | `lidar_x`, `angle_offset_deg`, ou rotation trop rapide |

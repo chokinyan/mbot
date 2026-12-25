@@ -8,6 +8,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(robot_interfaces REQUIRED)
 
 # Tous les nœuds dans une bibliothèque
@@ -26,6 +27,7 @@ add_library(robot_nodes
   src/driver/hcsr04.cpp
   src/driver/mega_link.cpp
   src/rover.cpp
+  src/lift.cpp
   src/debug.cpp
 )
 target_include_directories(robot_nodes PUBLIC
@@ -35,6 +37,7 @@ target_include_directories(robot_nodes PUBLIC
 target_link_libraries(robot_nodes PUBLIC
   rclcpp::rclcpp
   ${std_msgs_TARGETS}
+  ${std_srvs_TARGETS}
   ${robot_interfaces_TARGETS}
 )
 
@@ -51,6 +54,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_bno08x robot_nodes)
   ament_add_gtest(test_ydlidar_x4 test/test_ydlidar_x4.cpp)
   target_link_libraries(test_ydlidar_x4 robot_nodes util)
+  ament_add_gtest(test_lift test/test_lift.cpp)
+  target_link_libraries(test_lift robot_nodes)
   ament_add_gtest(test_motor test/test_motor.cpp)
   target_link_libraries(test_motor robot_nodes util)
 endif()

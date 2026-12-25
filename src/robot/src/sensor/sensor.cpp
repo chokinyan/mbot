@@ -13,6 +13,11 @@ SensorNode::SensorNode(const rclcpp::NodeOptions &options) : Node("sensor", opti
             state_.pitch = msg.pitch;
             state_.yaw = msg.yaw;
         });
+    motion_sub_ = create_subscription<robot_interfaces::msg::ImuMotion>(
+        robot::IMU_MOTION_TOPIC, qos, [this](const robot_interfaces::msg::ImuMotion &msg) {
+            state_.tilt_deg = msg.tilt_deg;
+            state_.moving = msg.moving;
+        });
     lidar_sub_ = create_subscription<robot_interfaces::msg::Lidar>(
         robot::LIDAR_TOPIC, qos, [this](const robot_interfaces::msg::Lidar &msg) {
             lidar_time_ = Clock::now();

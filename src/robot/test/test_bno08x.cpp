@@ -119,6 +119,121 @@ TEST(Bno08x, CapteurMuet) {
     EXPECT_GT(imu.secondsSinceMeasure(), 0.2);
 }
 
+static std::vector<robot::driver::ImuFeature> features(std::vector<std::string> names) {
+    std::vector<robot::driver::ImuFeature> out;
+    for (const auto &name : names) {
+        out.emplace_back();
+        EXPECT_TRUE(robot::driver::imuFeature(name, out.back())) << name;
+    }
+    return out;
+}
+
+static const std::vector<std::string> ALL = {
+    "gyro", "acceleration", "stability", "stability_change", "tap",   "shake",  "flip",  "pickup",
+    "tilt", "significant_motion", "steps", "activity", "sleep", "pocket", "circle"};
+
+TEST(Fonctions, ToutesActiveesEtConfirmees) {
+    SimulatedImu imu;
+    imu.sim.unsupported = {Bno08x::FLIP};
+    imu.setFeatures(features(ALL));
+    ASSERT_TRUE(imu.begin("", 0x4A)) << imu.error();
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(600ms, count, o));
+    EXPECT_NEAR(count, 30, 5); // l'orientation garde son rythme
+    EXPECT_EQ(imu.sim.enabled.size(), ALL.size()); // orientation comprise, sans « flip »
+    for (const auto &f : imu.features())
+        EXPECT_EQ(imu.confirmed(f.id), f.id != Bno08x::FLIP) << robot::driver::imuFeatureName(f.id);
+}
+
+TEST(Fonctions, DecodeMouvementEtEtats) {
+    SimulatedImu imu;
+    imu.setFeatures(features(ALL));
+    imu.sim.gyro[2] = -512;  // -1 rad/s
+    imu.sim.accel[0] = 384;  // 1,5 m/s²
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(300ms, count, o));
+    imu.sim.detect(Bno08x::STABILITY_CLASSIFIER, {4, 0});
+    imu.sim.detect(Bno08x::STEP_COUNTER, {0, 0, 0, 0, 0x2C, 1, 0, 0}, 4);
+    imu.sim.detect(Bno08x::ACTIVITY, {0x80, 4, 0, 0, 0, 0, 90, 0, 0, 0, 0, 0});
+    ASSERT_TRUE(imu.runFor(100ms, count, o));
+    EXPECT_DOUBLE_EQ(imu.motion().gyro[2], -1.0);
+    EXPECT_DOUBLE_EQ(imu.motion().accel[0], 1.5);
+    EXPECT_EQ(imu.motion().stability, 4);
+    EXPECT_EQ(imu.motion().steps, 300);
+    EXPECT_EQ(imu.motion().activity, 4);
+    EXPECT_EQ(imu.stats().unknown_reports, 0u);
+    EXPECT_EQ(imu.stats().lost_reports, 0u);
+}
+
+TEST(Fonctions, EvenementsDansLOrdre) {
+    SimulatedImu imu;
+    imu.setFeatures(features(ALL));
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(300ms, count, o));
+    imu.sim.detect(Bno08x::TAP, {0x70});
+    imu.sim.detect(Bno08x::SHAKE, {5, 0}, 4); // canal « réveil »
+    imu.sim.detect(Bno08x::PICKUP, {1, 0, 0, 0}, 4);
+    imu.sim.detect(Bno08x::STABILITY_DETECTOR, {2, 0});
+    imu.sim.detect(Bno08x::FLIP, {1, 0});
+    imu.sim.detect(Bno08x::TILT, {1, 0});
+    ASSERT_TRUE(imu.runFor(100ms, count, o));
+    std::vector<std::string> texts;
+    for (robot::driver::ImuEvent e; imu.take(e);)
+        texts.push_back(robot::driver::describe(e));
+    const std::vector<std::string> expected = {
+        "double tape +Z", "secoué X Z", "pris en main (incliné)",
+        "commence à bouger", "retourné", "inclinaison changée"};
+    EXPECT_EQ(texts, expected);
+}
+
+TEST(Fonctions, MouvementImportantReactiveApresChaqueDetection) {
+    SimulatedImu imu;
+    imu.setFeatures(features({"significant_motion"}));
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    int count = 0, events = 0;
+    Orientation o;
+    for (int i = 0; i < 3; ++i) {
+        ASSERT_TRUE(imu.runFor(150ms, count, o));
+        imu.sim.detect(Bno08x::SIGNIFICANT_MOTION, {1, 0});
+    }
+    ASSERT_TRUE(imu.runFor(150ms, count, o));
+    for (robot::driver::ImuEvent e; imu.take(e);)
+        ++events;
+    EXPECT_EQ(events, 3);
+}
+
+TEST(Fonctions, ReactiveesApresUnResetInattendu) {
+    SimulatedImu imu;
+    imu.setFeatures(features(ALL));
+    ASSERT_TRUE(imu.begin("", 0x4A));
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(300ms, count, o));
+    imu.sim.reset();
+    ASSERT_TRUE(imu.runFor(600ms, count, o));
+    EXPECT_EQ(imu.sim.enabled.size(), ALL.size() + 1);
+    EXPECT_EQ(imu.sim.set_count[Bno08x::SHAKE], 2);
+}
+
+TEST(Fonctions, CalibrationEtCapAZero) {
+    SimulatedImu imu;
+    EXPECT_FALSE(imu.saveCalibration()); // pas démarré
+    ASSERT_TRUE(imu.begin("", 0x4A, Bno08x::GAME_ROTATION_VECTOR));
+    EXPECT_TRUE(imu.saveCalibration());
+    imu.sim.save_status = 1;
+    EXPECT_FALSE(imu.saveCalibration());
+    imu.sim.save_status = -1;
+    EXPECT_FALSE(imu.saveCalibration());
+    EXPECT_TRUE(imu.zeroYaw());
+    const std::vector<uint8_t> expected = {0xF2, 4, 3, 0, 4, 1, 0, 0, 0, 0, 0, 0};
+    EXPECT_EQ(imu.sim.last_command, expected);
+}
+
 TEST(Bno08x, BusInexistant) {
     Bno08x imu; // vrai accès matériel
     EXPECT_FALSE(imu.begin("/dev/i2c-inexistant", 0x4A));

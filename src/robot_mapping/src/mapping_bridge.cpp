@@ -1,6 +1,7 @@
 // Pont entre les types du rover et ceux que slam_toolbox exige :
 //   /lidar         -> /scan (sensor_msgs/LaserScan)
 //   /motor + /imu  -> /odom et la transformation odom -> base_link
+//   /main          -> pause pendant que le rover est porté
 // Les types standards de ROS restent dans ce package.
 #include "robot_mapping/odometry.hpp"
 
@@ -13,6 +14,7 @@
 #include <robot_interfaces/msg/imu.hpp>
 #include <robot_interfaces/msg/lidar.hpp>
 #include <robot_interfaces/msg/motors.hpp>
+#include <robot_interfaces/msg/rover_state.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <tf2_ros/static_transform_broadcaster.h>
 #include <tf2_ros/transform_broadcaster.h>
@@ -20,6 +22,7 @@
 using robot_interfaces::msg::Imu;
 using robot_interfaces::msg::Lidar;
 using robot_interfaces::msg::Motors;
+using robot_interfaces::msg::RoverState;
 
 namespace {
 
@@ -40,6 +43,7 @@ class MappingBridge : public rclcpp::Node {
   public:
     MappingBridge() : Node("mapping_bridge") {
         max_tilt_deg_ = declare_parameter("max_tilt_deg", 10.0);
+        pause_if_lifted_ = declare_parameter("pause_if_lifted", true);
 
         geometry_msgs::msg::TransformStamped laser; // position du lidar sur le rover
         laser.header.stamp = now();
@@ -57,6 +61,8 @@ class MappingBridge : public rclcpp::Node {
         imu_sub_ = create_subscription<Imu>("imu", qos, [this](const Imu &msg) { onImu(msg); });
         motor_sub_ =
             create_subscription<Motors>("motor", qos, [this](const Motors &msg) { onMotor(msg); });
+        state_sub_ = create_subscription<RoverState>(
+            "main", qos, [this](const RoverState &msg) { lifted_ = msg.lifted; });
         lidar_sub_ =
             create_subscription<Lidar>("lidar", qos, [this](const Lidar &msg) { onLidar(msg); });
     }
@@ -110,6 +116,11 @@ class MappingBridge : public rclcpp::Node {
                                  "Rover penché de %.0f degrés : tour de lidar ignoré", tilt_deg_);
             return;
         }
+        if (pause_if_lifted_ && lifted_) {
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+                                 "Rover porté : carte en pause, le reposer au même endroit");
+            return;
+        }
         if (msg.ranges_m.empty())
             return;
         sensor_msgs::msg::LaserScan scan;
@@ -130,6 +141,7 @@ class MappingBridge : public rclcpp::Node {
 
     robot_mapping::Odometry odometry_;
     double max_tilt_deg_ = 0, tilt_deg_ = 0;
+    bool pause_if_lifted_ = true, lifted_ = false;
     rclcpp::Time imu_time_{0, 0, RCL_ROS_TIME}, last_motor_{0, 0, RCL_ROS_TIME};
 
     tf2_ros::TransformBroadcaster tf_{*this};
@@ -138,6 +150,7 @@ class MappingBridge : public rclcpp::Node {
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
     rclcpp::Subscription<Imu>::SharedPtr imu_sub_;
     rclcpp::Subscription<Motors>::SharedPtr motor_sub_;
+    rclcpp::Subscription<RoverState>::SharedPtr state_sub_;
     rclcpp::Subscription<Lidar>::SharedPtr lidar_sub_;
 };
 

@@ -8,6 +8,17 @@
     # false : cap relatif, insensible aux aimants des moteurs (nécessaire pour la carte)
     # true : cap par rapport au nord
     magnetometer: false
+    # Détecteurs de la puce, voir doc/FONCTIONS_IMU.md. Aussi possibles, mais pensés pour un
+    # téléphone ou un bracelet : steps, activity, sleep, pocket, circle
+    detectors: [stability, stability_change, tap, shake, flip, pickup, tilt, significant_motion]
+    # Au-dessus d'un de ces seuils, l'IMU « bouge »
+    moving_gyro: 0.12         # rad/s
+    moving_accel: 0.6         # m/s², sans la gravité
+
+/main:
+  ros__parameters:
+    stop_if_lifted: true      # porté ou renversé : ordres ignorés, moteurs à l'arrêt
+    tipped_deg: 45.0          # au-delà, « renversé » (mesuré par rapport à la verticale)
 
 /lidar:
   ros__parameters:

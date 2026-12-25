@@ -6,6 +6,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include <robot_interfaces/msg/imu.hpp>
+#include <robot_interfaces/msg/imu_motion.hpp>
 #include <robot_interfaces/msg/lidar.hpp>
 #include <robot_interfaces/msg/sensors.hpp>
 #include <robot_interfaces/msg/ultra_son.hpp>
@@ -27,6 +28,7 @@ class SensorNode : public rclcpp::Node {
     std::array<Clock::time_point, ULTRASON_NUMBERS> ul_time_{};
 
     rclcpp::Subscription<robot_interfaces::msg::Imu>::SharedPtr imu_sub_;
+    rclcpp::Subscription<robot_interfaces::msg::ImuMotion>::SharedPtr motion_sub_;
     rclcpp::Subscription<robot_interfaces::msg::Lidar>::SharedPtr lidar_sub_;
     rclcpp::Subscription<robot_interfaces::msg::UltraSon>::SharedPtr ul_sub_;
     rclcpp::Publisher<robot_interfaces::msg::Sensors>::SharedPtr pub_;
