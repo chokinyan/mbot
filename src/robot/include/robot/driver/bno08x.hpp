@@ -19,19 +19,22 @@ namespace robot::driver {
 /**
  * @brief Une mesure d'orientation, sous deux formes : quaternion et angles.
  *
- * Le quaternion est ce que donne la puce. Les angles en sont déduits (convention ROS, ordre Z-Y-X) :
- * plus lisibles, mais instables quand le rover pointe vers le ciel (pitch proche de 90 degrés).
+ * Le quaternion est ce que donne la puce. Les angles en sont déduits (convention ROS, ordre Z-Y-X)
+ * : plus lisibles, mais instables quand le rover pointe vers le ciel (pitch proche de 90 degrés).
  */
 struct Orientation {
-    double qx = 0;           ///< Quaternion normalisé, x.
-    double qy = 0;           ///< Quaternion normalisé, y.
-    double qz = 0;           ///< Quaternion normalisé, z.
-    double qw = 1;           ///< Quaternion normalisé, partie réelle.
-    double roll_deg = 0;     ///< Roulis : penché sur le côté.
-    double pitch_deg = 0;    ///< Tangage : nez en bas (+) ou en haut (-).
-    double yaw_deg = 0;      ///< Cap : + = vers la gauche.
-    uint8_t accuracy = 0;    ///< Précision, de 0 (inutilisable) à 3 (haute).
-    int64_t offset_us = 0;   ///< Heure de la mesure = réception + offset_us (négatif).
+    double qx = 0;        ///< Quaternion normalisé, x.
+    double qy = 0;        ///< Quaternion normalisé, y.
+    double qz = 0;        ///< Quaternion normalisé, z.
+    double qw = 1;        ///< Quaternion normalisé, partie réelle.
+    double roll_deg = 0;  ///< Roulis : penché sur le côté.
+    double pitch_deg = 0; ///< Tangage : nez en bas (+) ou en haut (-).
+    double yaw_deg = 0;   ///< Cap : + = vers la gauche.
+    uint8_t accuracy = 0; ///< Précision, de 0 (inutilisable) à 3 (haute).
+    /// Change quand l'origine du cap change (redémarrage du capteur, zeroYaw()) : deux caps ne sont
+    /// comparables que si leur référence est la même.
+    uint8_t yaw_reference = 0;
+    int64_t offset_us = 0; ///< Heure de la mesure = réception + offset_us (négatif).
     std::chrono::steady_clock::time_point received{}; ///< Heure de réception.
 };
 
@@ -47,8 +50,9 @@ struct ImuMotion {
     double gyro[3] = {};   ///< Vitesse de rotation autour de x, y, z, en rad/s.
     double accel[3] = {};  ///< Accélération selon x, y, z, en m/s², sans la gravité.
     uint8_t stability = 0; ///< 0 inconnu, 1 posé, 2 immobile, 3 stable, 4 en mouvement
-    uint8_t activity = 0;  ///< 0 inconnu, 1 véhicule, 2 vélo, 3 à pied, 4 immobile, 5 penché, 6 marche, 7 course
-    uint16_t steps = 0;    ///< Nombre de pas depuis le démarrage.
+    uint8_t activity =
+        0; ///< 0 inconnu, 1 véhicule, 2 vélo, 3 à pied, 4 immobile, 5 penché, 6 marche, 7 course
+    uint16_t steps = 0; ///< Nombre de pas depuis le démarrage.
 };
 
 /// @brief Ce qu'un détecteur vient de signaler.
@@ -113,9 +117,9 @@ void quaternionToEuler(double w, double x, double y, double z, double &roll, dou
  * @endcode
  *
  * **Le protocole.** La puce parle par paquets (SHTP). Chacun commence par 4 octets : longueur sur 2
- * octets, canal, numéro de séquence. Les canaux utilisés : 1 = redémarrage, 2 = réglages, 3 = mesures,
- * 4 = mesures « réveil ». Un paquet de mesures contient plusieurs rapports collés, chacun d'une
- * longueur connue d'avance selon son numéro (SH-2).
+ * octets, canal, numéro de séquence. Les canaux utilisés : 1 = redémarrage, 2 = réglages, 3 =
+ * mesures, 4 = mesures « réveil ». Un paquet de mesures contient plusieurs rapports collés, chacun
+ * d'une longueur connue d'avance selon son numéro (SH-2).
  *
  * @warning Presque toutes les fonctions peuvent attendre le capteur : à utiliser depuis un seul
  * thread, dédié.
@@ -126,23 +130,24 @@ void quaternionToEuler(double w, double x, double y, double z, double &roll, dou
  */
 class Bno08x {
   public:
-    static constexpr uint8_t ROTATION_VECTOR = 0x05;      ///< Orientation avec magnétomètre : cap absolu.
+    static constexpr uint8_t ROTATION_VECTOR =
+        0x05; ///< Orientation avec magnétomètre : cap absolu.
     static constexpr uint8_t GAME_ROTATION_VECTOR = 0x08; ///< Sans magnétomètre : cap relatif.
     static constexpr uint8_t GYROSCOPE = 0x02;            ///< Vitesse de rotation.
     static constexpr uint8_t LINEAR_ACCELERATION = 0x04;  ///< Accélération sans la gravité.
     static constexpr uint8_t TAP = 0x10;                  ///< Tape, simple ou double.
     static constexpr uint8_t STEP_COUNTER = 0x11;         ///< Nombre de pas.
-    static constexpr uint8_t SIGNIFICANT_MOTION = 0x12;   ///< Déplacement important, une seule fois.
+    static constexpr uint8_t SIGNIFICANT_MOTION = 0x12; ///< Déplacement important, une seule fois.
     static constexpr uint8_t STABILITY_CLASSIFIER = 0x13; ///< Posé, stable, en mouvement.
     static constexpr uint8_t SHAKE = 0x19;                ///< Secousse.
     static constexpr uint8_t FLIP = 0x1A;                 ///< Retournement.
-    static constexpr uint8_t PICKUP = 0x1B;               ///< Prise en main, pensée pour un téléphone.
-    static constexpr uint8_t STABILITY_DETECTOR = 0x1C;   ///< Commence à bouger ou devient stable.
-    static constexpr uint8_t ACTIVITY = 0x1E;             ///< Marche, vélo, véhicule...
-    static constexpr uint8_t SLEEP = 0x1F;                ///< Sommeil.
-    static constexpr uint8_t TILT = 0x20;                 ///< Changement d'inclinaison.
-    static constexpr uint8_t POCKET = 0x21;               ///< Mis dans une poche.
-    static constexpr uint8_t CIRCLE = 0x22;               ///< Geste en cercle.
+    static constexpr uint8_t PICKUP = 0x1B; ///< Prise en main, pensée pour un téléphone.
+    static constexpr uint8_t STABILITY_DETECTOR = 0x1C; ///< Commence à bouger ou devient stable.
+    static constexpr uint8_t ACTIVITY = 0x1E;           ///< Marche, vélo, véhicule...
+    static constexpr uint8_t SLEEP = 0x1F;              ///< Sommeil.
+    static constexpr uint8_t TILT = 0x20;               ///< Changement d'inclinaison.
+    static constexpr uint8_t POCKET = 0x21;             ///< Mis dans une poche.
+    static constexpr uint8_t CIRCLE = 0x22;             ///< Geste en cercle.
 
     /// Ne touche pas au matériel : c'est begin() qui ouvre le bus.
     Bno08x() = default;
@@ -182,8 +187,8 @@ class Bno08x {
      *
      * S'occupe aussi des activations en attente, y compris après un redémarrage imprévu du capteur.
      *
-     * @return faux si le bus est en erreur depuis plus de 0,5 s : il faut refaire begin(). Une erreur
-     * isolée est normale et ne compte pas.
+     * @return faux si le bus est en erreur depuis plus de 0,5 s : il faut refaire begin(). Une
+     * erreur isolée est normale et ne compte pas.
      */
     bool poll();
     /**
@@ -214,6 +219,9 @@ class Bno08x {
     bool saveCalibration();
     /**
      * @brief Le cap actuel devient zéro, jusqu'au prochain redémarrage du capteur.
+     *
+     * Jette les mesures pendant 0,1 s, puis change Orientation::yaw_reference.
+     *
      * @return vrai si la demande est partie. Le capteur ne confirme pas cette commande.
      */
     bool zeroYaw();
@@ -356,12 +364,13 @@ class Bno08x {
     bool report_seq_ok_ = false;       ///< last_report_seq_ est valable.
     bool running_ = false;             ///< begin() a réussi.
     bool reset_done_ = false;          ///< Le capteur a annoncé la fin de son redémarrage.
+    uint8_t yaw_reference_ = 0;        ///< Voir Orientation::yaw_reference.
     bool fresh_ = false;               ///< Une orientation attend take().
     int errors_in_a_row_ = 0;          ///< Lectures ratées de suite.
     std::chrono::steady_clock::time_point first_error_{};  ///< Début de cette série d'erreurs.
     std::chrono::steady_clock::time_point last_measure_{}; ///< Dernière orientation reçue.
-    Orientation orientation_;          ///< Dernière orientation.
-    ImuMotion motion_;                 ///< Dernières valeurs de mouvement.
+    Orientation orientation_;                              ///< Dernière orientation.
+    ImuMotion motion_;                                     ///< Dernières valeurs de mouvement.
     std::deque<ImuEvent> events_;      ///< Événements en attente de take(), 32 au plus.
     std::vector<ImuFeature> features_; ///< Fonctions choisies.
     std::deque<ImuFeature> to_enable_; ///< À activer, une par poll().

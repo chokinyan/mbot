@@ -4,62 +4,73 @@
  */
 #include "robot/sensor/ultrason.hpp"
 
-#include <stdexcept>
+#include <robot_common/params.hpp>
 
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
 namespace robot::sensor {
 
 UltrasonNode::UltrasonNode(const rclcpp::NodeOptions &options) : Node("ul", options) {
-    // Numéros GPIO (BCM) de UL1, UL2, UL3
-    declare_parameter("gpio_chip", "/dev/gpiochip0");
-    declare_parameter("trig_gpio", std::vector<int64_t>{17, 10, 5});
-    declare_parameter("echo_gpio", std::vector<int64_t>{27, 9, 6});
-    if (get_parameter("trig_gpio").as_integer_array().size() != sensors_.size() ||
-        get_parameter("echo_gpio").as_integer_array().size() != sensors_.size())
-        throw std::invalid_argument("ul : il faut 3 valeurs dans trig_gpio et echo_gpio");
-    pub_ = create_publisher<robot_interfaces::msg::UltraSon>(robot::UL_TOPIC,
-                                                             rclcpp::SensorDataQoS());
-    thread_ = std::thread([this]() { run(); });
-}
-
-UltrasonNode::~UltrasonNode() {
-    stop_ = true;
-    if (thread_.joinable())
-        thread_.join();
-}
-
-void UltrasonNode::run() {
-    const auto chip = get_parameter("gpio_chip").as_string();
-    const auto trig = get_parameter("trig_gpio").as_integer_array();
-    const auto echo = get_parameter("echo_gpio").as_integer_array();
-    std::array<Clock::time_point, ULTRASON_NUMBERS> retry{}, last_warning{};
-
-    while (!stop_ && rclcpp::ok()) {
-        for (size_t i = 0; i < sensors_.size() && !stop_; ++i) {
-            const auto start = Clock::now();
-            auto &sensor = sensors_[i];
-            bool ok = sensor.isOpen();
-            if (!ok && start >= retry[i]) {
-                retry[i] = start + 2s;
-                ok = sensor.begin(chip, static_cast<unsigned>(trig[i]),
-                                  static_cast<unsigned>(echo[i]));
-            }
-            robot_interfaces::msg::UltraSon msg;
-            if (ok && sensor.measure(msg.distance)) {
-                msg.header.stamp = now();
-                msg.header.frame_id = "ul" + std::to_string(i + 1) + "_link";
-                msg.id = static_cast<uint8_t>(i + 1);
-                pub_->publish(msg);
-            } else if (last_warning[i] == Clock::time_point{} || start - last_warning[i] > 10s) {
-                last_warning[i] = start;
-                RCLCPP_WARN(get_logger(), "UL%zu absent : %s", i + 1, sensor.error().c_str());
-            }
-            // 60 ms entre deux tirs, sinon un capteur entend l'écho du précédent
-            std::this_thread::sleep_until(start + 60ms);
-        }
+    chip_ =
+        robot_common::setting<std::string>(*this, "gpio_chip", "/dev/gpiochip0", "contrôleur GPIO");
+    const auto trig = gpios("trig_gpio", {17, 10, 5});
+    const auto echo = gpios("echo_gpio", {27, 9, 6});
+    robot_common::warnUnknown(*this);
+    for (size_t i = 0; i < sonars_.size(); ++i) {
+        sonars_[i].trig = trig[i];
+        sonars_[i].echo = echo[i];
     }
+    pub_ =
+        create_publisher<robot_interfaces::msg::UltraSon>(robot::UL_TOPIC, rclcpp::SensorDataQoS());
+
+    driver::Device device;
+    device.open = [] { return true; }; // chaque capteur s'ouvre à part : l'un peut manquer
+    device.step = [this] {
+        for (size_t i = 0; i < sonars_.size() && !worker_.stopping(); ++i)
+            measure(sonars_[i], i + 1);
+        return true;
+    };
+    device.crashed = [this](const std::string &what) {
+        RCLCPP_ERROR(get_logger(), "Ultrasons, erreur inattendue : %s", what.c_str());
+    };
+    worker_.start(std::move(device));
+}
+
+std::array<unsigned, ULTRASON_NUMBERS> UltrasonNode::gpios(const std::string &name,
+                                                           const std::vector<int64_t> &fallback) {
+    const auto values = robot_common::setting(*this, name, fallback, "GPIO (BCM) de UL1, UL2, UL3");
+    std::array<unsigned, ULTRASON_NUMBERS> out{};
+    if (values.size() != out.size())
+        throw robot_common::ConfigError("ul : il faut 3 valeurs dans « " + name + " »");
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (values[i] < 0 || values[i] > 57)
+            throw robot_common::ConfigError("ul : « " + name + " » contient un GPIO inexistant");
+        out[i] = static_cast<unsigned>(values[i]);
+    }
+    return out;
+}
+
+void UltrasonNode::measure(Sonar &sonar, size_t id) {
+    const auto start = Clock::now();
+    bool ok = sonar.sensor.isOpen();
+    if (!ok && start >= sonar.retry) {
+        sonar.retry = start + 2s;
+        ok = sonar.sensor.begin(chip_, sonar.trig, sonar.echo);
+    }
+    robot_interfaces::msg::UltraSon msg;
+    if (ok && sonar.sensor.measure(msg.distance)) {
+        msg.header.stamp = now();
+        msg.header.frame_id = "ul" + std::to_string(id) + "_link";
+        msg.id = static_cast<uint8_t>(id);
+        pub_->publish(msg);
+    } else if (sonar.last_warning == Clock::time_point{} || start - sonar.last_warning > 10s) {
+        sonar.last_warning = start;
+        RCLCPP_WARN(get_logger(), "UL%zu absent : %s", id, sonar.sensor.error().c_str());
+    }
+    // 60 ms entre deux tirs, sinon un capteur entend l'écho du précédent
+    const auto rest = start + 60ms - Clock::now();
+    if (rest > 0ms)
+        worker_.sleep(std::chrono::ceil<std::chrono::milliseconds>(rest));
 }
 
 } // namespace robot::sensor

@@ -35,3 +35,13 @@ TEST(Odometry, PassageParPiEtCoupureImu) {
     odom.imuYaw(0.5); // l'IMU a redémarré avec un autre zéro : pas de saut
     EXPECT_NEAR(odom.yaw(), 2 * M_PI - 6.2, 1e-9);
 }
+
+TEST(Odometry, LImuRedemarrePendantLaCarte) {
+    Odometry odom;
+    odom.imuYaw(1.0, 1);
+    odom.imuYaw(1.5, 1);
+    odom.imuYaw(0.0, 2); // cap reparti de zéro : le rover n'a pas tourné
+    EXPECT_NEAR(odom.yaw(), 0.5, 1e-9);
+    odom.imuYaw(0.1, 2);
+    EXPECT_NEAR(odom.yaw(), 0.6, 1e-9);
+}

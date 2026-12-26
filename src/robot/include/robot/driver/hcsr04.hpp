@@ -12,8 +12,8 @@ namespace robot::driver {
 /**
  * @brief Un ultrason HC-SR04 sur deux GPIO du Pi, par l'interface `/dev/gpiochip` du noyau.
  *
- * Une impulsion de 10 µs sur Trig lance un cri. Echo reste alors à l'état haut pendant l'aller-retour
- * du son : sa durée donne la distance.
+ * Une impulsion de 10 µs sur Trig lance un cri. Echo reste alors à l'état haut pendant
+ * l'aller-retour du son : sa durée donne la distance.
  *
  * @warning Echo sort en 5 V : il faut un pont diviseur avant le GPIO (3,3 V maximum).
  */

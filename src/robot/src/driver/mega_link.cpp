@@ -20,9 +20,8 @@ namespace robot::driver {
 
 namespace {
 
-constexpr auto SEND_PERIOD = 50ms;       ///< Une commande toutes les 50 ms.
-constexpr auto COMMAND_LIFETIME = 300ms; ///< Vie d'une consigne de vitesse, plus court que MEGA_TIMEOUT_MS
-constexpr auto STATE_LIFETIME = 500ms;   ///< Au-delà, le Mega est considéré absent.
+constexpr auto SEND_PERIOD = 50ms;     ///< Une commande toutes les 50 ms.
+constexpr auto STATE_LIFETIME = 500ms; ///< Au-delà, le Mega est considéré absent.
 constexpr size_t OVERHEAD = 5; ///< Octets autour des données : AA 55 type longueur ... somme
 
 /**
@@ -115,16 +114,15 @@ bool MegaDecoder::take(MegaState &out) {
 // ---- Liaison --------------------------------------------------------------------------
 
 MegaLink::MegaLink(std::string port, unsigned baudrate, std::array<int, 4> servo_ids)
-    : port_(std::move(port)), baudrate_(baudrate), servo_ids_(servo_ids),
-      thread_([this]() { run(); }) {}
-
-MegaLink::~MegaLink() {
-    stop_ = true;
-    thread_.join();
+    : port_(std::move(port)), baudrate_(baudrate), servo_ids_(servo_ids) {
+    worker_.start({[this] { return open(); }, [this] { return step(); }, [this] { close(); },
+                   nullptr, [this](const std::string &what) { setError(what); }});
 }
 
+MegaLink::~MegaLink() { worker_.stop(); }
+
 void MegaLink::setSpeed(int id, double speed_m_s) {
-    if (id < 1 || id > 6 || !std::isfinite(speed_m_s))
+    if (id < 1 || id > WHEELS || !std::isfinite(speed_m_s))
         return; // la consigne précédente expire : arrêt
     const std::lock_guard lock(mutex_);
     speed_[static_cast<size_t>(id - 1)] = speed_m_s;
@@ -132,10 +130,10 @@ void MegaLink::setSpeed(int id, double speed_m_s) {
 }
 
 void MegaLink::setAngle(int id, double angle_deg) {
-    if (id < 1 || id > 6 || !std::isfinite(angle_deg))
+    if (id < 1 || id > WHEELS || !std::isfinite(angle_deg))
         return;
     const std::lock_guard lock(mutex_);
-    angle_deg_[static_cast<size_t>(id - 1)] = std::clamp(angle_deg, -30.0, 30.0);
+    angle_deg_[static_cast<size_t>(id - 1)] = std::clamp(angle_deg, -MAX_ANGLE_DEG, MAX_ANGLE_DEG);
 }
 
 bool MegaLink::state(MegaState &out) const {
@@ -173,31 +171,14 @@ MegaCmd MegaLink::command() const {
     return cmd;
 }
 
-void MegaLink::run() {
-    while (!stop_) {
-        if (!open()) {
-            close();
-            // 2 s avant de réessayer, par petits morceaux pour pouvoir s'arrêter vite
-            for (int i = 0; i < 20 && !stop_; ++i)
-                std::this_thread::sleep_for(100ms);
-            continue;
-        }
-        setError("");
-        auto next_send = Clock::now();
-        while (!stop_) {
-            const auto now = Clock::now();
-            if (now >= next_send) {
-                if (!send(command()))
-                    break;
-                next_send = now + SEND_PERIOD;
-            }
-            if (!receive(5))
-                break;
-        }
-        if (stop_)
-            send(MegaCmd{}); // vitesses nulles, moteurs non autorisés
-        close();
+bool MegaLink::step() {
+    const auto now = Clock::now();
+    if (now >= next_send_) {
+        if (!send(command()))
+            return false;
+        next_send_ = now + SEND_PERIOD;
     }
+    return receive(5);
 }
 
 bool MegaLink::open() {
@@ -221,12 +202,16 @@ bool MegaLink::open() {
         return false;
     }
     ::tcflush(fd_, TCIOFLUSH);
+    next_send_ = Clock::now();
+    setError("");
     return true;
 }
 
 void MegaLink::close() {
     if (fd_ < 0)
         return;
+    if (worker_.stopping())
+        send(MegaCmd{}); // vitesses nulles, moteurs non autorisés
     ::tcdrain(fd_);
     ::close(fd_);
     fd_ = -1;

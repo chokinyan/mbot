@@ -1,3 +1,4 @@
+#include "fake_mega.hpp"
 #include "robot/driver/hcsr04.hpp"
 #include "robot/driver/mega_link.hpp"
 #include "robot/motor/kinematics.hpp"
@@ -8,7 +9,6 @@
 
 #include <fcntl.h>
 #include <gtest/gtest.h>
-#include <pty.h>
 #include <unistd.h>
 
 using namespace robot;
@@ -66,46 +66,6 @@ TEST(MegaDecoder, FluxCoupeEtAbime) {
     EXPECT_EQ(got.ticks[5], -123456);
     EXPECT_EQ(decoder.badChecksums(), 1u);
 }
-
-namespace {
-
-struct FakeMega {
-    int master = -1, slave = -1;
-    char path[64] = {};
-    std::vector<uint8_t> bytes;
-    FakeMega() {
-        EXPECT_EQ(::openpty(&master, &slave, path, nullptr, nullptr), 0);
-        ::fcntl(master, F_SETFL, O_NONBLOCK);
-    }
-    ~FakeMega() {
-        ::close(master);
-        ::close(slave);
-    }
-    // Dernière commande reçue dans ce qui est arrivé
-    bool last(MegaCmd &cmd) {
-        uint8_t chunk[512];
-        ssize_t n;
-        while ((n = ::read(master, chunk, sizeof chunk)) > 0)
-            bytes.insert(bytes.end(), chunk, chunk + n);
-        constexpr size_t SIZE = sizeof(MegaCmd) + 5;
-        if (bytes.size() < SIZE)
-            return false;
-        const uint8_t *p = bytes.data() + bytes.size() - SIZE;
-        std::memcpy(&cmd, p + 4, sizeof cmd);
-        return driver::megaFrame(MEGA_CMD, &cmd, sizeof cmd) == std::vector<uint8_t>(p, p + SIZE);
-    }
-};
-
-bool eventually(const std::function<bool()> &check) {
-    for (int i = 0; i < 200; ++i) {
-        if (check())
-            return true;
-        std::this_thread::sleep_for(10ms);
-    }
-    return false;
-}
-
-} // namespace
 
 TEST(MegaLink, ConsignesPuisArretSiLesNodesSeTaisent) {
     FakeMega mega;

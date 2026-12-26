@@ -5,11 +5,13 @@
 #pragma once
 
 #include "robot/driver/hcsr04.hpp"
+#include "robot/driver/worker.hpp"
 #include "robot/node.hpp"
 
 #include <array>
-#include <atomic>
-#include <thread>
+#include <chrono>
+#include <string>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 #include <robot_interfaces/msg/ultra_son.hpp>
@@ -32,20 +34,41 @@ class UltrasonNode : public rclcpp::Node {
     /**
      * @brief Construit le nœud : paramètres, topic, puis lancement du thread.
      * @param options options ROS du nœud ; la valeur par défaut convient.
-     * @throws std::invalid_argument si `trig_gpio` ou `echo_gpio` n'a pas 3 valeurs.
+     * @throws robot_common::ConfigError si `trig_gpio` ou `echo_gpio` n'a pas 3 valeurs.
      */
     explicit UltrasonNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
-    /// @brief Arrête le thread et attend sa fin.
-    ~UltrasonNode() override;
 
   private:
-    /// @brief Boucle du thread : les capteurs l'un après l'autre.
-    void run();
+    using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
-    std::array<driver::HcSr04, ULTRASON_NUMBERS> sensors_; ///< UL1, UL2, UL3. Réservés au thread.
+    /// @brief Un ultrason : son driver, ses GPIO et ses derniers essais.
+    struct Sonar {
+        driver::HcSr04 sensor;            ///< Le capteur.
+        unsigned trig = 0;                ///< GPIO de Trig.
+        unsigned echo = 0;                ///< GPIO d'Echo.
+        Clock::time_point retry{};        ///< Pas d'ouverture avant cet instant.
+        Clock::time_point last_warning{}; ///< Dernier message « absent » ; valeur nulle = aucun.
+    };
+
+    /**
+     * @brief Lit les 3 numéros GPIO d'un paramètre.
+     * @param name nom du paramètre.
+     * @param fallback valeurs par défaut.
+     * @return les numéros de UL1, UL2 et UL3.
+     */
+    std::array<unsigned, ULTRASON_NUMBERS> gpios(const std::string &name,
+                                                 const std::vector<int64_t> &fallback);
+    /**
+     * @brief Mesure un ultrason et publie.
+     * @param sonar le capteur.
+     * @param id 1 à 3.
+     */
+    void measure(Sonar &sonar, size_t id);
+
+    std::string chip_;                           ///< Paramètre `gpio_chip`.
+    std::array<Sonar, ULTRASON_NUMBERS> sonars_; ///< UL1, UL2, UL3. Réservés au thread.
     rclcpp::Publisher<robot_interfaces::msg::UltraSon>::SharedPtr pub_; ///< Sortie `ul`.
-    std::atomic<bool> stop_{false}; ///< Demande au thread de s'arrêter.
-    std::thread thread_;             ///< Attendre l'écho bloque : jamais dans l'exécuteur partagé
+    driver::Worker worker_; ///< Attendre l'écho bloque : jamais dans l'exécuteur partagé.
 };
 
 } // namespace robot::sensor

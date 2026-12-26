@@ -5,6 +5,7 @@
 #pragma once
 
 #include "robot/driver/mega_link.hpp"
+#include "robot/latest.hpp"
 #include "robot/motor/kinematics.hpp"
 
 #include <array>
@@ -34,7 +35,8 @@ class MotorNode : public rclcpp::Node {
     /**
      * @brief Construit le nœud et ouvre la liaison avec le Mega.
      * @param options options ROS du nœud ; la valeur par défaut convient.
-     * @throws std::invalid_argument si `servo_ids` n'a pas 4 valeurs prises parmi 1, 3, 4 et 6.
+     * @throws robot_common::ConfigError si un réglage est inutilisable, par exemple si `servo_ids`
+     * n'a pas 4 valeurs différentes prises parmi 1, 3, 4 et 6.
      */
     explicit MotorNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
@@ -43,25 +45,25 @@ class MotorNode : public rclcpp::Node {
     std::shared_ptr<driver::MegaLink> link() const { return link_; }
 
   private:
-    using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
-
     /// @brief Publie les consignes et le résumé des roues. Appelée toutes les 50 ms.
     void update();
 
     std::shared_ptr<driver::MegaLink> link_; ///< Seul accès au port série du Mega.
     double max_speed_ = 0;                   ///< Paramètre `max_speed`, en m/s.
-    Drive command_;                          ///< Dernier ordre, déjà limité.
-    Clock::time_point command_time_{};       ///< Arrivée de command_ ; valeur nulle = jamais reçu.
+    Latest<Drive> command_;                  ///< Dernier ordre, déjà limité.
     WheelTargets targets_;                   ///< Consignes en cours.
-    std::array<robot_interfaces::msg::Encoder, WHEEL_COUNT> encoders_; ///< Dernière mesure de chaque roue.
-    std::array<Clock::time_point, WHEEL_COUNT> encoder_time_{}; ///< Arrivée de chaque mesure.
+    std::array<Latest<robot_interfaces::msg::Encoder>, WHEEL_COUNT>
+        encoders_; ///< Dernière mesure de chaque roue.
 
-    rclcpp::Subscription<robot_interfaces::msg::DriveCmd>::SharedPtr cmd_sub_;    ///< Entrée `motor_cmd`.
-    rclcpp::Subscription<robot_interfaces::msg::Encoder>::SharedPtr encoder_sub_; ///< Entrée `encoder`.
-    rclcpp::Publisher<robot_interfaces::msg::MotorState>::SharedPtr speed_pub_;   ///< Sortie `speed`.
-    rclcpp::Publisher<robot_interfaces::msg::MotorState>::SharedPtr angular_pub_; ///< Sortie `angular`.
+    rclcpp::Subscription<robot_interfaces::msg::DriveCmd>::SharedPtr
+        cmd_sub_; ///< Entrée `motor_cmd`.
+    rclcpp::Subscription<robot_interfaces::msg::Encoder>::SharedPtr
+        encoder_sub_; ///< Entrée `encoder`.
+    rclcpp::Publisher<robot_interfaces::msg::MotorState>::SharedPtr speed_pub_; ///< Sortie `speed`.
+    rclcpp::Publisher<robot_interfaces::msg::MotorState>::SharedPtr
+        angular_pub_;                                                       ///< Sortie `angular`.
     rclcpp::Publisher<robot_interfaces::msg::Motors>::SharedPtr state_pub_; ///< Sortie `motor`.
-    rclcpp::TimerBase::SharedPtr timer_; ///< Appelle update().
+    rclcpp::TimerBase::SharedPtr timer_;                                    ///< Appelle update().
 };
 
 } // namespace robot::motor

@@ -14,9 +14,9 @@ struct SimBno08x {
 
     int16_t quat[4] = {3375, 2891, 5692, 14707}; // roll 30, pitch 10, yaw 45 degrés (Q14)
     bool present = true, mute = false;
-    int boot_ms = 100;   // pendant ce temps, le capteur n'acquitte pas
+    int boot_ms = 100; // pendant ce temps, le capteur n'acquitte pas
     int resets = 0, features = 0;
-    uint8_t report = 0;                 // rapport d'orientation activé
+    uint8_t report = 0;                  // rapport d'orientation activé
     std::map<uint8_t, uint32_t> enabled; // toutes les fonctions : numéro -> intervalle
     std::set<uint8_t> unsupported;
     std::map<uint8_t, int> set_count;
@@ -96,8 +96,8 @@ struct SimBno08x {
 
     void push(uint8_t channel, std::vector<uint8_t> payload) {
         const size_t n = payload.size() + 4;
-        payload.insert(payload.begin(), {static_cast<uint8_t>(n), static_cast<uint8_t>(n >> 8),
-                                         channel, seq_[channel]++});
+        payload.insert(payload.begin(), {static_cast<uint8_t>(n & 0xFF),
+                                         static_cast<uint8_t>(n >> 8), channel, seq_[channel]++});
         queue_.push_back(payload);
     }
 
@@ -109,7 +109,7 @@ struct SimBno08x {
         }
         if (report == 0x05)
             p.insert(p.end(), {0xCD, 0});
-        for (const uint8_t id : {0x02, 0x04}) {
+        for (const uint8_t id : {uint8_t{0x02}, uint8_t{0x04}}) {
             if (!enabled.count(id))
                 continue;
             p.insert(p.end(), {id, 0, 3, 0});

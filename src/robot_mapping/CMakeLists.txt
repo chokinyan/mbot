@@ -2,11 +2,12 @@ cmake_minimum_required(VERSION 3.8)
 project(robot_mapping CXX)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic)
+  add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(robot_common REQUIRED)
 find_package(robot_interfaces REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
@@ -18,6 +19,7 @@ target_include_directories(mapping_bridge PRIVATE include)
 target_link_libraries(mapping_bridge
   rclcpp::rclcpp
   tf2_ros::tf2_ros
+  robot_common::robot_common
   ${robot_interfaces_TARGETS}
   ${sensor_msgs_TARGETS}
   ${geometry_msgs_TARGETS}

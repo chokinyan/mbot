@@ -5,15 +5,14 @@
 #pragma once
 
 #include "robot/driver/mega_protocol.h"
+#include "robot/driver/worker.hpp"
 
 #include <array>
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace robot::driver {
@@ -45,14 +44,15 @@ class MegaDecoder {
      * @return vrai s'il y avait un nouvel état.
      */
     bool take(MegaState &out);
-    /// @brief Trames refusées car leur somme est fausse. @return leur nombre ; s'il monte, vérifier le câblage.
+    /// @brief Trames refusées car leur somme est fausse. @return leur nombre ; s'il monte, vérifier
+    /// le câblage.
     uint32_t badChecksums() const { return bad_checksums_; }
 
   private:
-    std::vector<uint8_t> buffer_;  ///< Octets reçus, pas encore décodés.
-    MegaState state_{};            ///< Dernier état.
-    bool ready_ = false;           ///< state_ attend take().
-    uint32_t bad_checksums_ = 0;   ///< Voir badChecksums().
+    std::vector<uint8_t> buffer_; ///< Octets reçus, pas encore décodés.
+    MegaState state_{};           ///< Dernier état.
+    bool ready_ = false;          ///< state_ attend take().
+    uint32_t bad_checksums_ = 0;  ///< Voir badChecksums().
 };
 
 /**
@@ -67,6 +67,12 @@ class MegaDecoder {
  */
 class MegaLink {
   public:
+    static constexpr int WHEELS = 6;              ///< Nombre de roues, fixé par le protocole.
+    static constexpr double MAX_ANGLE_DEG = 30.0; ///< Butée des roues directrices.
+    /// Vie d'une consigne de vitesse.
+    static constexpr std::chrono::milliseconds COMMAND_LIFETIME{300};
+    static_assert(COMMAND_LIFETIME.count() < MEGA_TIMEOUT_MS, "le Pi doit s'arrêter avant le Mega");
+
     /**
      * @brief Lance le thread de la liaison. N'échoue jamais : voir error().
      * @param port port série, par exemple `/dev/ttyAMA0`.
@@ -106,11 +112,11 @@ class MegaLink {
   private:
     using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
-    /// @brief Boucle du thread : ouverture, échanges, reconnexion.
-    void run();
     /// @brief Ouvre et règle le port (8N1, octets bruts). @return faux en cas d'échec.
     bool open();
-    /// @brief Attend la fin de l'envoi, puis ferme le port.
+    /// @brief Envoie une commande si c'est l'heure, et lit. @return faux si le port est perdu.
+    bool step();
+    /// @brief Envoie un arrêt si le programme se termine, puis ferme le port.
     void close();
     /**
      * @brief Attend des octets et les décode.
@@ -139,19 +145,19 @@ class MegaLink {
     const unsigned baudrate_;            ///< Vitesse du port.
     const std::array<int, 4> servo_ids_; ///< Roue braquée par chaque servo.
 
-    int fd_ = -1;         ///< Descripteur du port, utilisé par le thread seulement.
-    MegaDecoder decoder_; ///< Décodage, utilisé par le thread seulement.
+    int fd_ = -1;                   ///< Descripteur du port, utilisé par le thread seulement.
+    MegaDecoder decoder_;           ///< Décodage, utilisé par le thread seulement.
+    Clock::time_point next_send_{}; ///< Heure du prochain envoi, utilisée par le thread seulement.
 
-    mutable std::mutex mutex_;                      ///< Protège tout ce qui suit, jusqu'à error_.
-    std::array<double, 6> speed_{};                 ///< Consignes de vitesse, en m/s.
-    std::array<double, 6> angle_deg_{};             ///< Consignes d'angle, en degrés.
-    std::array<Clock::time_point, 6> speed_time_{}; ///< Arrivée de chaque consigne de vitesse.
-    MegaState state_{};                             ///< Dernier état du Mega.
-    Clock::time_point state_time_{};                ///< Son arrivée ; valeur nulle = jamais reçu.
-    std::string error_ = "port pas encore ouvert";  ///< Voir error().
+    mutable std::mutex mutex_;               ///< Protège tout ce qui suit, jusqu'à error_.
+    std::array<double, WHEELS> speed_{};     ///< Consignes de vitesse, en m/s.
+    std::array<double, WHEELS> angle_deg_{}; ///< Consignes d'angle, en degrés.
+    std::array<Clock::time_point, WHEELS> speed_time_{}; ///< Arrivée de chaque consigne de vitesse.
+    MegaState state_{};                                  ///< Dernier état du Mega.
+    Clock::time_point state_time_{};               ///< Son arrivée ; valeur nulle = jamais reçu.
+    std::string error_ = "port pas encore ouvert"; ///< Voir error().
 
-    std::atomic<bool> stop_{false}; ///< Demande au thread de s'arrêter.
-    std::thread thread_;            ///< Déclaré en dernier : il démarre une fois tout le reste prêt.
+    Worker worker_; ///< Le thread.
 };
 
 } // namespace robot::driver

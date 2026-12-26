@@ -10,6 +10,17 @@ sudo reboot
 
 Un capteur absent n'arrête rien : le programme l'écrit et réessaie.
 Tous les réglages (broches, ports, adresse de l'IMU) sont dans `src/robot/config/robot.yaml`.
+Un réglage impossible arrête le programme au démarrage, avec une explication. Un nom mal écrit est signalé en
+rouge et ignoré.
+
+**Lancer le rover tout seul au démarrage du Pi** (facultatif, à faire une fois que tout marche) :
+
+```bash
+sudo ./scripts/service_pi.sh             # installe ; relancé aussi après un plantage
+journalctl -u rover -f                   # voir les messages
+sudo systemctl stop rover                # arrêter, toujours avant un ./build.sh run
+sudo ./scripts/service_pi.sh --retirer   # enlever
+```
 
 ## 2. Nœuds et topics
 

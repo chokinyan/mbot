@@ -24,12 +24,18 @@ class Odometry {
 
     /**
      * @brief Donne le cap de l'IMU. Seules les variations comptent.
-     * @param yaw cap, en radians. Le premier reçu sert de référence.
+     *
+     * Le premier cap reçu sert de point de départ, et de même quand `reference` change : l'IMU a
+     * redémarré, son cap a sauté sans que le rover ait tourné.
+     *
+     * @param yaw cap, en radians.
+     * @param reference origine de ce cap (Imu::yaw_reference).
      */
-    void imuYaw(double yaw) {
-        if (last_imu_yaw_)
+    void imuYaw(double yaw, int reference = 0) {
+        if (last_imu_yaw_ && reference == reference_)
             yaw_ = wrap(yaw_ + wrap(yaw - *last_imu_yaw_));
         last_imu_yaw_ = yaw;
+        reference_ = reference;
     }
     /// @brief Signale que l'IMU est muette : le cap vient des roues jusqu'au prochain imuYaw().
     void imuLost() { last_imu_yaw_.reset(); }
@@ -56,13 +62,15 @@ class Odometry {
     double yaw() const { return yaw_; }
 
   private:
-    /// @brief Ramène un angle entre -pi et pi. @param angle en radians. @return le même angle, ramené.
+    /// @brief Ramène un angle entre -pi et pi. @param angle en radians. @return le même angle,
+    /// ramené.
     static double wrap(double angle) { return std::remainder(angle, 2.0 * M_PI); }
 
     double x_ = 0;                       ///< Voir x().
     double y_ = 0;                       ///< Voir y().
     double yaw_ = 0;                     ///< Voir yaw().
     std::optional<double> last_imu_yaw_; ///< Dernier cap de l'IMU, vide si elle est muette.
+    int reference_ = 0;                  ///< Origine de last_imu_yaw_.
 };
 
 } // namespace robot_mapping

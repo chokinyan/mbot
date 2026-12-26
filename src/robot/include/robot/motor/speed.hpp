@@ -16,8 +16,8 @@ namespace robot::motor {
 /**
  * @brief Transmet au Mega la vitesse des 6 roues.
  *
- * Reçoit un MotorState par roue sur `speed` et n'utilise que son champ `speed`. Un message dont `ok`
- * est faux est ignoré : la consigne de la roue expire et MegaLink arrête tout.
+ * Reçoit un MotorState par roue sur `speed` et n'utilise que son champ `speed`. Un message dont
+ * `ok` est faux est ignoré : la consigne de la roue expire et MegaLink arrête tout.
  */
 class SpeedNode : public rclcpp::Node {
   public:

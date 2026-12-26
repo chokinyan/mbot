@@ -33,8 +33,8 @@ namespace {
 const char *yes(bool ok) { return ok ? "oui" : "non"; }
 
 /** @name Mise en texte des messages
- *  Une fonction print() par type. Pour un nouveau type : en ajouter une ici, puis un relay() dans le
- *  constructeur de DebugNode.
+ *  Une fonction print() par type. Pour un nouveau type : en ajouter une ici, puis un relay() dans
+ * le constructeur de DebugNode.
  *  @{ */
 /// @brief Écrit un ordre de déplacement. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::DriveCmd &in) {
@@ -79,7 +79,8 @@ void print(std::ostream &out, const msg::ImuMotion &in) {
 /// @brief Écrit une détection. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::ImuEvent &in) { out << in.text; }
 
-/// @brief Écrit un tour de lidar : fréquence et nombre de mesures valides. @param out sortie. @param in message.
+/// @brief Écrit un tour de lidar : fréquence et nombre de mesures valides. @param out sortie.
+/// @param in message.
 void print(std::ostream &out, const msg::Lidar &in) {
     int valid = 0;
     for (const float range : in.ranges_m)

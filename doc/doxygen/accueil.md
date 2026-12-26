@@ -11,7 +11,8 @@ Dans cet ordre, du plus simple au plus technique :
 2. node.hpp : les noms des topics.
 3. robot::RoverNode : le nœud qui décide. Lis surtout sa fonction `update()`.
 4. robot::motor::MotorNode, puis kinematics.hpp : d'un ordre à la vitesse de chaque roue.
-5. robot::sensor::ImuNode : un capteur, son thread, sa reconnexion. Le lidar est construit pareil.
+5. robot::driver::Worker, puis robot::sensor::ImuNode : un capteur, son thread, sa reconnexion. Le lidar est
+   construit pareil.
 6. robot::driver::Bno08x : le dialogue avec la puce, octet par octet. Le plus long, à garder pour la fin.
 
 Sur chaque page, clique sur un nom pour aller à sa définition. Sous chaque fonction, un schéma montre qui
@@ -50,6 +51,7 @@ digraph rover {
 |---|---|---|
 | Messages | robot_interfaces::msg | ce que les nœuds s'envoient |
 | Nœuds | robot, robot::sensor, robot::motor | topics et paramètres ROS, aucune lecture directe du matériel |
+| Outils communs | robot_common, robot::Latest, timing.hpp | réglages vérifiés, âge des valeurs, délais |
 | Drivers | robot::driver | le matériel, sans ROS : utilisables et testables seuls |
 | Calculs | robot::LiftDetector, kinematics.hpp, robot_mapping::Odometry | ni ROS ni matériel |
 
@@ -58,12 +60,15 @@ digraph rover {
 Tous les nœuds partagent **un seul** thread, celui de l'exécuteur : leurs fonctions passent l'une après l'autre.
 Une fonction qui attend bloquerait tout le rover. Donc chaque matériel lent a son propre thread :
 
-| Thread | Fonction | Pourquoi |
+| Thread | Classe | Pourquoi |
 |---|---|---|
-| IMU | `ImuNode::run()` | l'I2C peut attendre |
-| Lidar | `LidarNode::run()` | le flux série doit être vidé en continu |
-| Ultrasons | `UltrasonNode::run()` | il faut attendre l'écho |
-| Mega | `MegaLink::run()` | envoi régulier, même si le reste est occupé |
+| IMU | robot::sensor::ImuNode | l'I2C peut attendre |
+| Lidar | robot::sensor::LidarNode | le flux série doit être vidé en continu |
+| Ultrasons | robot::sensor::UltrasonNode | il faut attendre l'écho |
+| Mega | robot::driver::MegaLink | envoi régulier, même si le reste est occupé |
+
+Tous passent par robot::driver::Worker, qui ouvre l'appareil, appelle `step()` en boucle et rouvre après une
+panne. Une erreur dans un de ces threads compte comme une panne de l'appareil : le rover continue sans lui.
 
 ## Ce qui arrête le rover
 
@@ -80,4 +85,5 @@ Une fonction qui attend bloquerait tout le rover. Donc chaque matériel lent a s
 - Repère : x vers l'avant, y vers la gauche. Angles positifs vers la **gauche**.
 - L'unité est dans le nom quand il y a un doute : `_deg`, `_mm`, `_m`, `_us`.
 - Un nom qui finit par `_` est une variable membre d'une classe.
+- Les délais entre nœuds sont tous dans timing.hpp. Un changement incohérent ne compile pas.
 - `begin()` ouvre, `poll()` lit, `take()` donne une mesure une seule fois, `end()` ferme.

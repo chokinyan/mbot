@@ -12,10 +12,12 @@
 /// @brief Tout ce qui fait rouler le rover : calcul des roues et échanges avec le Mega.
 namespace robot::motor {
 
-inline constexpr int WHEEL_COUNT = 6;             ///< Nombre de roues.
-inline constexpr double MAX_STEER_DEG = 30.0;     ///< Braquage maximal d'une roue, en degrés.
-inline constexpr double MIN_TURN_RADIUS_M = 0.5165; ///< Rayon de virage minimal : 30° à la roue intérieure.
-inline constexpr double WHEEL_OFFSET_M = 0.058;     ///< Distance du pivot de direction au plan de la roue
+inline constexpr int WHEEL_COUNT = 6;         ///< Nombre de roues.
+inline constexpr double MAX_STEER_DEG = 30.0; ///< Braquage maximal d'une roue, en degrés.
+inline constexpr double MIN_TURN_RADIUS_M =
+    0.5165; ///< Rayon de virage minimal : 30° à la roue intérieure.
+inline constexpr double WHEEL_OFFSET_M =
+    0.058; ///< Distance du pivot de direction au plan de la roue
 
 /**
  * @brief Une roue et sa place sur le rover.
@@ -68,8 +70,8 @@ Drive limit(const Drive &drive, double max_speed);
  * @brief Calcule la vitesse et l'angle de chaque roue.
  *
  * Chaque roue doit suivre un cercle autour du même point. En un point (x, y) du rover, la vitesse
- * du sol vaut `(v - omega * y, omega * x)` : la roue s'oriente dans cette direction et tourne à cette
- * vitesse, corrigée du décalage entre le pivot et la roue (#WHEEL_OFFSET_M).
+ * du sol vaut `(v - omega * y, omega * x)` : la roue s'oriente dans cette direction et tourne à
+ * cette vitesse, corrigée du décalage entre le pivot et la roue (#WHEEL_OFFSET_M).
  *
  * @param drive ordre déjà passé par limit().
  * @return les consignes des 6 roues ; angle nul pour les roues du milieu.

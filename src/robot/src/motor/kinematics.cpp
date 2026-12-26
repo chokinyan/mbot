@@ -37,8 +37,8 @@ WheelTargets wheelTargets(const Drive &drive) {
             angle += M_PI;
         // La roue est à côté de son pivot : elle parcourt un cercle un peu plus grand ou plus petit
         const double side = wheel.y > 0 ? 1.0 : -1.0;
-        out.speed[i] = vx * std::cos(angle) + vy * std::sin(angle) -
-                       drive.omega * side * WHEEL_OFFSET_M;
+        out.speed[i] =
+            vx * std::cos(angle) + vy * std::sin(angle) - drive.omega * side * WHEEL_OFFSET_M;
         out.angle_deg[i] = std::clamp(angle * 180.0 / M_PI, -MAX_STEER_DEG, MAX_STEER_DEG);
     }
     return out;

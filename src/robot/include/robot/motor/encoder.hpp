@@ -34,7 +34,7 @@ class EncoderNode : public rclcpp::Node {
 
     std::shared_ptr<driver::MegaLink> link_; ///< Liaison partagée avec le Mega.
     rclcpp::Publisher<robot_interfaces::msg::Encoder>::SharedPtr pub_; ///< Sortie `encoder`.
-    rclcpp::TimerBase::SharedPtr timer_; ///< Appelle publish().
+    rclcpp::TimerBase::SharedPtr timer_;                               ///< Appelle publish().
 };
 
 } // namespace robot::motor

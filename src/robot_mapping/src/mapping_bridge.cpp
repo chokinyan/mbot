@@ -10,6 +10,7 @@
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <robot_common/params.hpp>
 #include <robot_interfaces/msg/imu.hpp>
 #include <robot_interfaces/msg/lidar.hpp>
 #include <robot_interfaces/msg/motors.hpp>
@@ -25,7 +26,7 @@ using robot_interfaces::msg::RoverState;
 
 namespace {
 
-constexpr double DEG = M_PI / 180.0; ///< Un degré, en radians.
+constexpr double DEG = M_PI / 180.0;  ///< Un degré, en radians.
 constexpr double IMU_TIMEOUT_S = 0.5; ///< Au-delà, l'IMU est considérée muette.
 constexpr size_t MIDDLE_RIGHT = 1;    ///< Case de la roue du milieu droite (ID 2).
 constexpr size_t MIDDLE_LEFT = 4;     ///< Case de la roue du milieu gauche (ID 5).
@@ -62,18 +63,24 @@ class MappingBridge : public rclcpp::Node {
   public:
     /// @brief Construit le nœud et annonce une fois la position du lidar sur le rover.
     MappingBridge() : Node("mapping_bridge") {
-        max_tilt_deg_ = declare_parameter("max_tilt_deg", 10.0);
-        pause_if_lifted_ = declare_parameter("pause_if_lifted", true);
+        using namespace robot_common;
+        max_tilt_deg_ = number(*this, "max_tilt_deg", 10, 0, 180, "inclinaison maximale, degrés");
+        pause_if_lifted_ =
+            setting(*this, "pause_if_lifted", true, "pause quand le rover est porté");
 
         geometry_msgs::msg::TransformStamped laser; // position du lidar sur le rover
         laser.header.stamp = now();
         laser.header.frame_id = "base_link";
         laser.child_frame_id = "laser_link";
-        laser.transform.translation.x = declare_parameter("lidar_x", 0.115);
-        laser.transform.translation.y = declare_parameter("lidar_y", 0.0);
-        laser.transform.translation.z = declare_parameter("lidar_z", 0.353);
+        laser.transform.translation.x =
+            number(*this, "lidar_x", 0.115, -1, 1, "lidar vers l'avant, m");
+        laser.transform.translation.y =
+            number(*this, "lidar_y", 0, -1, 1, "lidar vers la gauche, m");
+        laser.transform.translation.z =
+            number(*this, "lidar_z", 0.353, 0, 2, "hauteur du lidar, m");
         laser.transform.rotation.w = 1.0; // l'orientation se règle avec angle_offset_deg du lidar
         static_tf_.sendTransform(laser);
+        warnUnknown(*this);
 
         const auto qos = rclcpp::SensorDataQoS();
         scan_pub_ = create_publisher<sensor_msgs::msg::LaserScan>("scan", qos);
@@ -92,7 +99,7 @@ class MappingBridge : public rclcpp::Node {
     void onImu(const Imu &msg) {
         imu_time_ = now();
         tilt_deg_ = std::max(std::abs(msg.roll), std::abs(msg.pitch));
-        odometry_.imuYaw(msg.yaw * DEG);
+        odometry_.imuYaw(msg.yaw * DEG, msg.yaw_reference);
     }
 
     /**
@@ -111,8 +118,9 @@ class MappingBridge : public rclcpp::Node {
         last_motor_ = stamp;
         const double left = msg.speed[MIDDLE_LEFT], right = msg.speed[MIDDLE_RIGHT];
         if (!msg.ok)
-            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 30000,
-                                 "Pas d'encodeurs : la carte ne marche que lancée avec roues:=false");
+            RCLCPP_WARN_THROTTLE(
+                get_logger(), *get_clock(), 30000,
+                "Pas d'encodeurs : la carte ne marche que lancée avec roues:=false");
         else if (dt > 0 && dt < 0.5)
             odometry_.wheels(left, right, dt);
 
@@ -180,21 +188,27 @@ class MappingBridge : public rclcpp::Node {
     tf2_ros::StaticTransformBroadcaster static_tf_{*this}; ///< Position fixe du lidar.
     rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr scan_pub_; ///< Sortie `scan`.
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;     ///< Sortie `odom`.
-    rclcpp::Subscription<Imu>::SharedPtr imu_sub_;     ///< Entrée `imu`.
-    rclcpp::Subscription<Motors>::SharedPtr motor_sub_; ///< Entrée `motor`.
-    rclcpp::Subscription<RoverState>::SharedPtr state_sub_; ///< Entrée `main`.
-    rclcpp::Subscription<Lidar>::SharedPtr lidar_sub_; ///< Entrée `lidar`.
+    rclcpp::Subscription<Imu>::SharedPtr imu_sub_;                       ///< Entrée `imu`.
+    rclcpp::Subscription<Motors>::SharedPtr motor_sub_;                  ///< Entrée `motor`.
+    rclcpp::Subscription<RoverState>::SharedPtr state_sub_;              ///< Entrée `main`.
+    rclcpp::Subscription<Lidar>::SharedPtr lidar_sub_;                   ///< Entrée `lidar`.
 };
 
 /**
  * @brief Lance le nœud mapping_bridge.
  * @param argc nombre d'arguments.
  * @param argv arguments.
- * @return 0 après un arrêt normal.
+ * @return 0 après un arrêt normal, 1 après une erreur.
  */
 int main(int argc, char **argv) {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<MappingBridge>());
+    int code = 0;
+    try {
+        rclcpp::spin(std::make_shared<MappingBridge>());
+    } catch (const std::exception &e) {
+        RCLCPP_FATAL(rclcpp::get_logger("mapping_bridge"), "Arrêt du programme : %s", e.what());
+        code = 1;
+    }
     rclcpp::shutdown();
-    return 0;
+    return code;
 }

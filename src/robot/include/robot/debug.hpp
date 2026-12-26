@@ -38,7 +38,8 @@ class DebugNode : public rclcpp::Node {
     template <typename MsgT> void relay(const std::string &topic);
 
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_; ///< Sortie : topic `debug`.
-    std::vector<rclcpp::SubscriptionBase::SharedPtr> subs_; ///< Un abonnement par topic, gardé en vie ici.
+    std::vector<rclcpp::SubscriptionBase::SharedPtr>
+        subs_; ///< Un abonnement par topic, gardé en vie ici.
 };
 
 } // namespace robot

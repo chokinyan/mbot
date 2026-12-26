@@ -10,6 +10,7 @@ INPUT                  = doc/doxygen/accueil.md \
                          doc/MISE_EN_ROUTE.md \
                          doc/FONCTIONS_IMU.md \
                          doc/CARTOGRAPHIE.md \
+                         doc/CONTRIBUER.md \
                          src
 USE_MDFILE_AS_MAINPAGE = doc/doxygen/accueil.md
 RECURSIVE              = YES
@@ -20,7 +21,7 @@ EXTENSION_MAPPING      = msg=C++
 FILTER_PATTERNS        = *.msg="python3 doc/doxygen/msg_vers_cpp.py"
 IMAGE_PATH             = doc
 STRIP_FROM_PATH        = .
-STRIP_FROM_INC_PATH    = src/robot/include src/robot_mapping/include
+STRIP_FROM_INC_PATH    = src/robot/include src/robot_common/include src/robot_mapping/include
 # Les pages Markdown gardent leurs titres et leurs liens
 TOC_INCLUDE_HEADINGS   = 3
 MARKDOWN_ID_STYLE      = GITHUB

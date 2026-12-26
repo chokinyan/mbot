@@ -4,17 +4,15 @@
  */
 #include "robot/motor/encoder.hpp"
 #include "robot/node.hpp"
-
-using namespace std::chrono_literals;
+#include "robot/timing.hpp"
 
 namespace robot::motor {
 
-EncoderNode::EncoderNode(std::shared_ptr<driver::MegaLink> link,
-                         const rclcpp::NodeOptions &options)
+EncoderNode::EncoderNode(std::shared_ptr<driver::MegaLink> link, const rclcpp::NodeOptions &options)
     : Node("encoder", options), link_(std::move(link)) {
-    pub_ = create_publisher<robot_interfaces::msg::Encoder>(
-        robot::ENCODER_TOPIC, rclcpp::SensorDataQoS().keep_last(12));
-    timer_ = create_wall_timer(50ms, [this]() { publish(); });
+    pub_ = create_publisher<robot_interfaces::msg::Encoder>(robot::ENCODER_TOPIC,
+                                                            rclcpp::SensorDataQoS().keep_last(12));
+    timer_ = create_wall_timer(timing::PERIOD, [this]() { publish(); });
 }
 
 void EncoderNode::publish() {
@@ -31,7 +29,7 @@ void EncoderNode::publish() {
     robot_interfaces::msg::Encoder msg;
     msg.header.stamp = now();
     msg.ok = ok;
-    for (size_t i = 0; i < 6; ++i) {
+    for (size_t i = 0; i < driver::MegaLink::WHEELS; ++i) {
         msg.id_moteur = static_cast<int8_t>(i + 1);
         msg.encoder = state.ticks[i];
         msg.speed = ok ? static_cast<float>(state.speed_mm_s[i]) / 1000.0f : 0.0f;

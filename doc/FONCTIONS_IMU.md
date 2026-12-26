@@ -64,8 +64,9 @@ ros2 service call /imu/zero_yaw std_srvs/srv/Trigger           # le cap actuel d
 ```
 
 - `save_calibration` : à faire quand `calibration` vaut 3 dans `/imu`.
-- `zero_yaw` : **pas pendant une cartographie**, le cap sauterait d'un coup. La puce ne confirme pas cette
-  commande : vérifie `yaw` dans `/imu`. L'effet se perd quand elle redémarre.
+- `zero_yaw` : la puce ne confirme pas cette commande, vérifie `yaw` dans `/imu`. L'effet se perd quand elle
+  redémarre. Possible pendant une cartographie : à chaque saut du cap, `yaw_reference` change dans `/imu` et la
+  carte ignore ce saut.
 
 ## 5. À vérifier sur le vrai rover
 

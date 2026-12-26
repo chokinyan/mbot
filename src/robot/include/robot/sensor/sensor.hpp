@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include "robot/latest.hpp"
 #include "robot/node.hpp"
 
 #include <array>
@@ -32,21 +33,27 @@ class SensorNode : public rclcpp::Node {
     explicit SensorNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
   private:
-    using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
-
     /// @brief Publie le résumé. Appelée toutes les 50 ms.
     void publish();
 
-    robot_interfaces::msg::Sensors state_; ///< Résumé, rempli au fil des messages reçus.
-    Clock::time_point imu_time_{};   ///< Arrivée du dernier `imu` ; valeur nulle = jamais reçu.
-    Clock::time_point lidar_time_{}; ///< Arrivée du dernier `lidar`.
-    std::array<Clock::time_point, ULTRASON_NUMBERS> ul_time_{}; ///< Arrivée du dernier `ul`, par capteur.
+    /// @brief Obstacle le plus proche d'un tour de lidar.
+    struct Obstacle {
+        float distance_m = 0;    ///< 0 = aucun.
+        float direction_deg = 0; ///< 0 = devant, sens antihoraire.
+    };
 
-    rclcpp::Subscription<robot_interfaces::msg::Imu>::SharedPtr imu_sub_;          ///< Entrée `imu`.
-    rclcpp::Subscription<robot_interfaces::msg::ImuMotion>::SharedPtr motion_sub_; ///< Entrée `imu_motion`.
-    rclcpp::Subscription<robot_interfaces::msg::Lidar>::SharedPtr lidar_sub_;      ///< Entrée `lidar`.
-    rclcpp::Subscription<robot_interfaces::msg::UltraSon>::SharedPtr ul_sub_;      ///< Entrée `ul`.
-    rclcpp::Publisher<robot_interfaces::msg::Sensors>::SharedPtr pub_; ///< Sortie `sensor`.
+    Latest<robot_interfaces::msg::Imu> imu_;          ///< Dernier `imu`.
+    Latest<robot_interfaces::msg::ImuMotion> motion_; ///< Dernier `imu_motion`.
+    Latest<Obstacle> obstacle_;                       ///< Tiré du dernier `lidar`.
+    std::array<Latest<uint32_t>, ULTRASON_NUMBERS>
+        ul_mm_; ///< Dernière distance de chaque ultrason.
+
+    rclcpp::Subscription<robot_interfaces::msg::Imu>::SharedPtr imu_sub_; ///< Entrée `imu`.
+    rclcpp::Subscription<robot_interfaces::msg::ImuMotion>::SharedPtr
+        motion_sub_; ///< Entrée `imu_motion`.
+    rclcpp::Subscription<robot_interfaces::msg::Lidar>::SharedPtr lidar_sub_; ///< Entrée `lidar`.
+    rclcpp::Subscription<robot_interfaces::msg::UltraSon>::SharedPtr ul_sub_; ///< Entrée `ul`.
+    rclcpp::Publisher<robot_interfaces::msg::Sensors>::SharedPtr pub_;        ///< Sortie `sensor`.
     rclcpp::TimerBase::SharedPtr timer_; ///< Appelle publish().
 };
 

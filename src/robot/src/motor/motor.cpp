@@ -4,61 +4,68 @@
  */
 #include "robot/motor/motor.hpp"
 #include "robot/node.hpp"
+#include "robot/timing.hpp"
 
-#include <stdexcept>
+#include <algorithm>
 
-using namespace std::chrono_literals;
+#include <robot_common/params.hpp>
 
 namespace robot::motor {
 
-MotorNode::MotorNode(const rclcpp::NodeOptions &options) : Node("motor", options) {
-    declare_parameter("port", "/dev/ttyAMA0");
-    declare_parameter("baudrate", 115200);
-    declare_parameter("servo_ids", std::vector<int64_t>{1, 3, 4, 6}); // roues de S1 à S4
-    declare_parameter("max_speed", 0.3);                              // m/s
+// Ce que le driver du Mega et la géométrie du rover doivent avoir en commun
+static_assert(WHEEL_COUNT == driver::MegaLink::WHEELS);
+static_assert(MAX_STEER_DEG <= driver::MegaLink::MAX_ANGLE_DEG);
+static_assert(3 * timing::PERIOD <= driver::MegaLink::COMMAND_LIFETIME,
+              "une consigne doit survivre à quelques messages perdus");
 
-    const auto ids = get_parameter("servo_ids").as_integer_array();
+MotorNode::MotorNode(const rclcpp::NodeOptions &options) : Node("motor", options) {
+    using namespace robot_common;
+    const auto port = setting<std::string>(*this, "port", "/dev/ttyAMA0", "port série du Mega");
+    const int baudrate = integer(*this, "baudrate", 115200, 9600, 115200, "vitesse du port");
+    const auto ids = setting<std::vector<int64_t>>(*this, "servo_ids", {1, 3, 4, 6},
+                                                   "ID de la roue braquée par S1, S2, S3, S4");
+    max_speed_ = number(*this, "max_speed", 0.3, 0, 2, "vitesse maximale, m/s");
+    warnUnknown(*this);
+
     std::array<int, 4> servo_ids{};
     if (ids.size() != servo_ids.size())
-        throw std::invalid_argument("motor : il faut 4 valeurs dans servo_ids");
+        throw ConfigError("motor : il faut 4 valeurs dans « servo_ids »");
     for (size_t i = 0; i < ids.size(); ++i) {
-        if (ids[i] < 1 || ids[i] > WHEEL_COUNT || !WHEELS[static_cast<size_t>(ids[i] - 1)].steerable)
-            throw std::invalid_argument("motor : servo_ids n'accepte que les ID 1, 3, 4 et 6");
-        servo_ids[i] = static_cast<int>(ids[i]);
+        const auto id = ids[i];
+        if (id < 1 || id > WHEEL_COUNT || !WHEELS[static_cast<size_t>(id - 1)].steerable)
+            throw ConfigError("motor : « servo_ids » n'accepte que les ID 1, 3, 4 et 6");
+        if (std::count(ids.begin(), ids.end(), id) > 1)
+            throw ConfigError("motor : « servo_ids » contient deux fois la roue " +
+                              std::to_string(id));
+        servo_ids[i] = static_cast<int>(id);
     }
-    max_speed_ = std::abs(get_parameter("max_speed").as_double());
-    link_ = std::make_shared<driver::MegaLink>(
-        get_parameter("port").as_string(),
-        static_cast<unsigned>(get_parameter("baudrate").as_int()), servo_ids);
+    link_ = std::make_shared<driver::MegaLink>(port, static_cast<unsigned>(baudrate), servo_ids);
 
     cmd_sub_ = create_subscription<robot_interfaces::msg::DriveCmd>(
         robot::MOTOR_CMD_TOPIC, 10, [this](const robot_interfaces::msg::DriveCmd &msg) {
-            command_ = limit({msg.v, msg.omega}, max_speed_);
-            command_time_ = Clock::now();
+            command_.set(limit({msg.v, msg.omega}, max_speed_));
         });
     encoder_sub_ = create_subscription<robot_interfaces::msg::Encoder>(
         robot::ENCODER_TOPIC, rclcpp::SensorDataQoS().keep_last(2 * WHEEL_COUNT),
         [this](const robot_interfaces::msg::Encoder &msg) {
             if (msg.id_moteur < 1 || msg.id_moteur > WHEEL_COUNT)
                 return;
-            const auto i = static_cast<size_t>(msg.id_moteur - 1);
-            encoders_[i] = msg;
-            encoder_time_[i] = Clock::now();
+            encoders_[static_cast<size_t>(msg.id_moteur - 1)].set(msg);
         });
     speed_pub_ = create_publisher<robot_interfaces::msg::MotorState>(robot::SPEED_TOPIC, 12);
     angular_pub_ = create_publisher<robot_interfaces::msg::MotorState>(robot::ANGULAR_TOPIC, 12);
     state_pub_ = create_publisher<robot_interfaces::msg::Motors>(robot::MOTOR_TOPIC,
                                                                  rclcpp::SensorDataQoS());
-    timer_ = create_wall_timer(50ms, [this]() { update(); });
+    timer_ = create_wall_timer(timing::PERIOD, [this]() { update(); });
 }
 
 void MotorNode::update() {
-    const auto time = Clock::now();
-    if (command_time_ != Clock::time_point{} && time - command_time_ < 500ms) {
+    const auto time = std::chrono::steady_clock::now();
+    if (command_.fresh(time, timing::ORDER_LIFETIME)) {
         // À l'arrêt, les roues restent braquées comme elles étaient
-        const auto targets = wheelTargets(command_);
+        const auto targets = wheelTargets(command_.value());
         targets_.speed = targets.speed;
-        if (command_.v != 0)
+        if (command_.value().v != 0)
             targets_.angle_deg = targets.angle_deg;
     } else {
         targets_.speed.fill(0); // plus d'ordre : arrêt
@@ -79,9 +86,10 @@ void MotorNode::update() {
             wheel.angle = static_cast<float>(targets_.angle_deg[i]);
             angular_pub_->publish(wheel);
         }
-        state.ok = state.ok && encoders_[i].ok && time - encoder_time_[i] < 500ms;
-        state.speed[i] = encoders_[i].speed;
-        state.encoder[i] = encoders_[i].encoder;
+        const auto &encoder = encoders_[i].value();
+        state.ok = state.ok && encoder.ok && encoders_[i].fresh(time, timing::ORDER_LIFETIME);
+        state.speed[i] = encoder.speed;
+        state.encoder[i] = encoder.encoder;
         state.angle[i] = static_cast<float>(targets_.angle_deg[i]);
     }
     state_pub_->publish(state);

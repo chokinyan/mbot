@@ -56,8 +56,8 @@ void X4Decoder::feed(const uint8_t *data, size_t n) {
         const uint8_t *p = &buffer_[pos];
         const size_t samples = p[3];
         // AA 55, nombre d'échantillons plausible, bit de contrôle des deux angles à 1
-        if (p[0] != 0xAA || p[1] != 0x55 || samples == 0 || samples > MAX_SAMPLES ||
-            !(p[4] & 1) || !(p[6] & 1)) {
+        if (p[0] != 0xAA || p[1] != 0x55 || samples == 0 || samples > MAX_SAMPLES || !(p[4] & 1) ||
+            !(p[6] & 1)) {
             ++pos;
             continue;
         }
@@ -86,8 +86,10 @@ void X4Decoder::onPacket(const uint8_t *p) {
         const auto now = Clock::now();
         if (started_) {
             current_.frequency_hz =
-                (p[2] >> 1) ? (p[2] >> 1) / 10.0f
-                            : 1.0f / std::max(1e-3f, std::chrono::duration<float>(now - scan_start_).count());
+                (p[2] >> 1)
+                    ? (p[2] >> 1) / 10.0f
+                    : 1.0f /
+                          std::max(1e-3f, std::chrono::duration<float>(now - scan_start_).count());
             finishScan();
         }
         current_ = {};

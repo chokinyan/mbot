@@ -4,10 +4,11 @@
  */
 #include "robot/sensor/lidar.hpp"
 #include "robot/node.hpp"
+#include "robot/timing.hpp"
 
 #include <cmath>
 
-using namespace std::chrono_literals;
+#include <robot_common/params.hpp>
 
 namespace robot::sensor {
 
@@ -16,47 +17,42 @@ constexpr int BINS = 360; ///< Nombre de cases d'un tour : une par degré.
 }
 
 LidarNode::LidarNode(const rclcpp::NodeOptions &options) : Node("lidar", options) {
-    declare_parameter("port", "/dev/ttyUSB0");
-    declare_parameter("baudrate", 128000);
-    declare_parameter("angle_offset_deg", 0.0); // si le lidar n'est pas monté face à l'avant
-    pub_ = create_publisher<robot_interfaces::msg::Lidar>(robot::LIDAR_TOPIC,
-                                                          rclcpp::SensorDataQoS());
-    thread_ = std::thread([this]() { run(); });
+    using namespace robot_common;
+    port_ = setting<std::string>(*this, "port", "/dev/ttyUSB0", "port série");
+    baudrate_ = static_cast<unsigned>(
+        integer(*this, "baudrate", 128000, 1200, 4000000, "vitesse du port, 128000 pour le X4"));
+    angle_offset_deg_ = number(*this, "angle_offset_deg", 0, -360, 360,
+                               "degrés, si le lidar n'est pas monté face à l'avant");
+    warnUnknown(*this);
+    pub_ =
+        create_publisher<robot_interfaces::msg::Lidar>(robot::LIDAR_TOPIC, rclcpp::SensorDataQoS());
+    worker_.start({[this] { return open(); }, [this] { return step(); }, [this] { sensor_.end(); },
+                   nullptr,
+                   [this](const std::string &what) {
+                       RCLCPP_ERROR(get_logger(), "LIDAR, erreur inattendue : %s", what.c_str());
+                   }});
 }
 
-LidarNode::~LidarNode() {
-    stop_ = true;
-    if (thread_.joinable())
-        thread_.join();
-}
-
-void LidarNode::run() {
-    const auto port = get_parameter("port").as_string();
-    const auto baudrate = static_cast<unsigned>(get_parameter("baudrate").as_int());
-    angle_offset_deg_ = get_parameter("angle_offset_deg").as_double();
-
-    while (!stop_ && rclcpp::ok()) {
-        if (!sensor_.begin(port, baudrate)) {
-            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000, "LIDAR absent : %s",
-                                 sensor_.error().c_str());
-            // 2 s avant de réessayer, par petits morceaux pour pouvoir s'arrêter vite
-            for (int i = 0; i < 20 && !stop_ && rclcpp::ok(); ++i)
-                std::this_thread::sleep_for(100ms);
-            continue;
-        }
-        RCLCPP_INFO(get_logger(), "LIDAR prêt (%s)", port.c_str());
-
-        while (!stop_ && rclcpp::ok()) {
-            if (!sensor_.poll(50) || sensor_.secondsSincePacket() > 2.0) {
-                RCLCPP_ERROR(get_logger(), "LIDAR perdu, reconnexion");
-                break;
-            }
-            driver::LidarScan scan;
-            if (sensor_.take(scan))
-                publish(scan);
-        }
+bool LidarNode::open() {
+    if (!sensor_.begin(port_, baudrate_)) {
+        RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000, "LIDAR absent : %s",
+                             sensor_.error().c_str());
+        return false;
     }
-    sensor_.end(); // arrête aussi le moteur
+    RCLCPP_INFO(get_logger(), "LIDAR prêt (%s)", port_.c_str());
+    return true;
+}
+
+bool LidarNode::step() {
+    const std::chrono::duration<double> silence = timing::DEVICE_SILENCE;
+    if (!sensor_.poll(50) || sensor_.secondsSincePacket() > silence.count()) {
+        RCLCPP_ERROR(get_logger(), "LIDAR perdu, reconnexion");
+        return false;
+    }
+    driver::LidarScan scan;
+    if (sensor_.take(scan))
+        publish(scan);
+    return true;
 }
 
 void LidarNode::publish(const driver::LidarScan &scan) {

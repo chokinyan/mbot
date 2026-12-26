@@ -35,9 +35,9 @@ struct LidarStats {
 /**
  * @brief Retrouve les paquets dans le flux d'octets et assemble les tours. Aucun accès matériel.
  *
- * Un paquet : `AA 55`, type, nombre de mesures, premier angle, dernier angle, somme (10 octets), puis
- * 2 octets par mesure. Les angles intermédiaires se déduisent des deux extrêmes. Un paquet de type
- * « zéro » marque le début d'un tour.
+ * Un paquet : `AA 55`, type, nombre de mesures, premier angle, dernier angle, somme (10 octets),
+ * puis 2 octets par mesure. Les angles intermédiaires se déduisent des deux extrêmes. Un paquet de
+ * type « zéro » marque le début d'un tour.
  */
 class X4Decoder {
   public:
@@ -70,13 +70,13 @@ class X4Decoder {
     /// @brief Rend le tour en cours disponible pour take().
     void finishScan();
 
-    std::vector<uint8_t> buffer_; ///< Octets reçus, pas encore décodés.
-    LidarScan current_;           ///< Tour en cours de réception.
-    LidarScan complete_;          ///< Dernier tour complet.
-    bool started_ = false;        ///< Un premier début de tour a été vu.
-    bool ready_ = false;          ///< complete_ attend take().
+    std::vector<uint8_t> buffer_;                        ///< Octets reçus, pas encore décodés.
+    LidarScan current_;                                  ///< Tour en cours de réception.
+    LidarScan complete_;                                 ///< Dernier tour complet.
+    bool started_ = false;                               ///< Un premier début de tour a été vu.
+    bool ready_ = false;                                 ///< complete_ attend take().
     std::chrono::steady_clock::time_point scan_start_{}; ///< Début du tour en cours.
-    LidarStats stats_;            ///< Compteurs.
+    LidarStats stats_;                                   ///< Compteurs.
 };
 
 /**
@@ -150,10 +150,10 @@ class YdlidarX4 {
      */
     void setMotor(bool on);
 
-    int fd_ = -1;       ///< Descripteur du port, -1 = fermé.
-    X4Decoder decoder_; ///< Décodage du flux.
+    int fd_ = -1;                                         ///< Descripteur du port, -1 = fermé.
+    X4Decoder decoder_;                                   ///< Décodage du flux.
     std::chrono::steady_clock::time_point last_packet_{}; ///< Dernier paquet valide.
-    std::string error_; ///< Dernière erreur.
+    std::string error_;                                   ///< Dernière erreur.
 };
 
 } // namespace robot::driver

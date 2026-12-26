@@ -4,13 +4,14 @@
 #   ./build.sh run   compile puis lance le robot (Ctrl+C pour arrêter)
 #   ./build.sh carte lance la cartographie, dans un 2e terminal (doc/CARTOGRAPHIE.md)
 #                    ./build.sh carte roues:=false   sans encodeurs
+#   ./build.sh test  compile puis lance tous les tests (aucun matériel nécessaire)
 #   ./build.sh doc   génère la documentation du code dans build/doxygen/html
 
 # Pas de "set -u" : les setup.bash de ROS utilisent des variables non définies
 set -eo pipefail
 
-if [[ -n "${1:-}" && "$1" != "run" && "$1" != "carte" && "$1" != "doc" ]]; then
-    echo "Usage : $0 [run|carte|doc]" >&2
+if [[ -n "${1:-}" && "$1" != "run" && "$1" != "carte" && "$1" != "doc" && "$1" != "test" ]]; then
+    echo "Usage : $0 [run|carte|test|doc]" >&2
     exit 1
 fi
 
@@ -45,10 +46,24 @@ if [[ "${1:-}" == "carte" ]]; then
     exec ros2 launch robot_mapping cartographie.launch.py "${@:2}"
 fi
 
-colcon build --symlink-install \
-    --cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
+# Autant de fichiers à la fois que de cœurs, mais 1,5 Go de mémoire chacun : au-delà, le Pi se bloque.
+# Sans ça, colcon n'en compile souvent qu'un seul. Autre valeur : MAKEFLAGS=-j1 ./build.sh
+JOBS=$(awk '/MemTotal/ {print int($2 / 1572864)}' /proc/meminfo)
+((JOBS > $(nproc))) && JOBS=$(nproc)
+((JOBS < 1)) && JOBS=1
+export MAKEFLAGS="${MAKEFLAGS:--j$JOBS}"
+
+# -g1 : assez pour savoir à quelle ligne un plantage a eu lieu, bien plus rapide que -g
+colcon build --symlink-install --executor sequential \
+    --cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g1 -DNDEBUG"
+
+if [[ "${1:-}" == "test" ]]; then
+    colcon test
+    colcon test-result --verbose # échoue si un test a échoué
+    exit 0
+fi
 
 if [[ "${1:-}" == "run" ]]; then
-    source install/setup.bash
-    exec ros2 run robot robot --ros-args --params-file install/robot/share/robot/config/robot.yaml
+    exec ./scripts/lancer_rover.sh
 fi

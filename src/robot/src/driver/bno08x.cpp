@@ -78,7 +78,8 @@ struct NamedFeature {
     const char *name;   ///< Nom.
     ImuFeature feature; ///< Numéro et réglages.
 };
-/// Toutes les fonctions proposées. En ajouter une : la mettre ici, puis la décoder dans onFeature().
+/// Toutes les fonctions proposées. En ajouter une : la mettre ici, puis la décoder dans
+/// onFeature().
 constexpr NamedFeature FEATURES[] = {
     {"gyro", {Bno08x::GYROSCOPE, 20000, 0}},
     {"acceleration", {Bno08x::LINEAR_ACCELERATION, 20000, 0}},
@@ -98,7 +99,8 @@ constexpr NamedFeature FEATURES[] = {
 };
 
 /**
- * @brief Longueur d'un rapport. Le paquet ne la donne pas : il faut la connaître pour trouver le suivant.
+ * @brief Longueur d'un rapport. Le paquet ne la donne pas : il faut la connaître pour trouver le
+ * suivant.
  * @param id numéro du rapport SH-2.
  * @return la longueur en octets, 0 si le rapport est inconnu.
  */
@@ -258,6 +260,7 @@ bool Bno08x::begin(const std::string &device, int address, uint8_t report, uint3
 
     if (!enable({report_, interval_us_, 0}))
         return fail("activation du rapport refusée");
+    ++yaw_reference_;
     fresh_ = false; // ne pas prendre une ancienne mesure pour la première
     if (!waitFor(1500, [this] { return fresh_; }))
         return fail("aucune mesure reçue après activation");
@@ -430,7 +433,13 @@ bool Bno08x::saveCalibration() {
 }
 
 bool Bno08x::zeroYaw() { // le capteur ne répond pas à cette commande
-    return command(CMD_TARE, 0, AXIS_Z, report_ == GAME_ROTATION_VECTOR ? 1 : 0);
+    if (!command(CMD_TARE, 0, AXIS_Z, report_ == GAME_ROTATION_VECTOR ? 1 : 0))
+        return false;
+    // Des mesures d'avant la remise à zéro sont encore en route : les jeter
+    waitFor(100, [] { return false; });
+    fresh_ = false;
+    ++yaw_reference_;
+    return true;
 }
 
 // ---- Réception ------------------------------------------------------------------------
@@ -461,7 +470,8 @@ void Bno08x::handle(const Packet &p) {
         report_seq_ok_ = false;
         if (running_) {
             ++stats_.resets;
-            queueFeatures(); // le capteur a redémarré seul : il a perdu sa configuration
+            ++yaw_reference_; // sans magnétomètre, le cap repart de zéro
+            queueFeatures();  // le capteur a redémarré seul : il a perdu sa configuration
             to_enable_.push_front({report_, interval_us_, 0});
         }
     }
@@ -578,6 +588,7 @@ void Bno08x::onQuaternion(const uint8_t *r, int64_t reference) {
     o.pitch_deg = pitch * 180.0 / M_PI;
     o.yaw_deg = yaw * 180.0 / M_PI;
     o.accuracy = r[2] & 0x03;
+    o.yaw_reference = yaw_reference_;
     // Heure de mesure = référence du paquet + délai du rapport (14 bits), en centaines de µs
     const int64_t delay = ((r[2] & 0xFC) << 6) + r[3];
     o.offset_us = (reference + delay) * 100;

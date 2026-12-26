@@ -1,5 +1,4 @@
-#include "robot/driver/bno08x.hpp"
-#include "sim_bno08x.hpp"
+#include "simulated_imu.hpp"
 
 #include <cmath>
 #include <functional>
@@ -10,36 +9,15 @@ using namespace std::chrono_literals;
 using robot::driver::Bno08x;
 using robot::driver::Orientation;
 
-struct SimulatedImu : Bno08x {
-    SimBno08x sim;
-    bool busOpen(const std::string &, int) override { return true; }
-    void busClose() override {}
-    bool busRead(uint8_t *d, size_t n) override { return sim.read(d, n); }
-    bool busWrite(const uint8_t *d, size_t n) override { return sim.write(d, n); }
-
-    // Fait tourner poll() comme le node ; compte les mesures. Faux si poll() abandonne.
-    bool runFor(std::chrono::milliseconds t, int &count, Orientation &o) {
-        const auto end = std::chrono::steady_clock::now() + t;
-        while (std::chrono::steady_clock::now() < end) {
-            if (!poll())
-                return false;
-            if (take(o))
-                ++count;
-            std::this_thread::sleep_for(2ms);
-        }
-        return true;
-    }
-};
-
 TEST(Euler, ConventionRos) {
     const auto check = [](double r, double p, double y) {
         const double d = M_PI / 360; // demi-angle, en radians
         const double cr = cos(r * d), sr = sin(r * d), cp = cos(p * d), sp = sin(p * d);
         const double cy = cos(y * d), sy = sin(y * d);
         double roll, pitch, yaw;
-        robot::driver::quaternionToEuler(
-            cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
-            cr * cp * sy - sr * sp * cy, roll, pitch, yaw);
+        robot::driver::quaternionToEuler(cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy,
+                                         cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy,
+                                         roll, pitch, yaw);
         EXPECT_NEAR(roll * 180 / M_PI, r, 1e-6);
         EXPECT_NEAR(pitch * 180 / M_PI, p, 1e-6);
         EXPECT_NEAR(yaw * 180 / M_PI, y, 1e-6);
@@ -83,6 +61,25 @@ TEST(Bno08x, SeReconfigureApresUnResetInattendu) {
     EXPECT_EQ(imu.stats().resets, 1u);
     EXPECT_EQ(imu.sim.features, 2);
     EXPECT_GT(count, 10);
+}
+
+TEST(Bno08x, ChangeDeReferenceQuandLeCapSaute) {
+    SimulatedImu imu;
+    ASSERT_TRUE(imu.begin("", 0x4A, Bno08x::GAME_ROTATION_VECTOR));
+    int count = 0;
+    Orientation o;
+    ASSERT_TRUE(imu.runFor(100ms, count, o));
+    const uint8_t first = o.yaw_reference;
+    ASSERT_TRUE(imu.runFor(100ms, count, o));
+    EXPECT_EQ(o.yaw_reference, first); // rien de spécial : pas de changement
+    imu.sim.reset();
+    ASSERT_TRUE(imu.runFor(400ms, count, o));
+    const uint8_t after_reset = o.yaw_reference;
+    EXPECT_NE(after_reset, first);
+    ASSERT_TRUE(imu.zeroYaw());
+    EXPECT_FALSE(imu.take(o)); // les mesures d'avant sont jetées
+    ASSERT_TRUE(imu.runFor(100ms, count, o));
+    EXPECT_NE(o.yaw_reference, after_reset);
 }
 
 TEST(Bno08x, RefuseUnQuaternionFaux) {
@@ -129,8 +126,9 @@ static std::vector<robot::driver::ImuFeature> features(std::vector<std::string> 
 }
 
 static const std::vector<std::string> ALL = {
-    "gyro", "acceleration", "stability", "stability_change", "tap",   "shake",  "flip",  "pickup",
-    "tilt", "significant_motion", "steps", "activity", "sleep", "pocket", "circle"};
+    "gyro",  "acceleration", "stability", "stability_change",   "tap",   "shake",
+    "flip",  "pickup",       "tilt",      "significant_motion", "steps", "activity",
+    "sleep", "pocket",       "circle"};
 
 TEST(Fonctions, ToutesActiveesEtConfirmees) {
     SimulatedImu imu;
@@ -140,7 +138,7 @@ TEST(Fonctions, ToutesActiveesEtConfirmees) {
     int count = 0;
     Orientation o;
     ASSERT_TRUE(imu.runFor(600ms, count, o));
-    EXPECT_NEAR(count, 30, 5); // l'orientation garde son rythme
+    EXPECT_NEAR(count, 30, 5);                     // l'orientation garde son rythme
     EXPECT_EQ(imu.sim.enabled.size(), ALL.size()); // orientation comprise, sans « flip »
     for (const auto &f : imu.features())
         EXPECT_EQ(imu.confirmed(f.id), f.id != Bno08x::FLIP) << robot::driver::imuFeatureName(f.id);
@@ -149,8 +147,8 @@ TEST(Fonctions, ToutesActiveesEtConfirmees) {
 TEST(Fonctions, DecodeMouvementEtEtats) {
     SimulatedImu imu;
     imu.setFeatures(features(ALL));
-    imu.sim.gyro[2] = -512;  // -1 rad/s
-    imu.sim.accel[0] = 384;  // 1,5 m/s²
+    imu.sim.gyro[2] = -512; // -1 rad/s
+    imu.sim.accel[0] = 384; // 1,5 m/s²
     ASSERT_TRUE(imu.begin("", 0x4A));
     int count = 0;
     Orientation o;
@@ -186,8 +184,8 @@ TEST(Fonctions, EvenementsDansLOrdre) {
     for (robot::driver::ImuEvent e; imu.take(e);)
         texts.push_back(robot::driver::describe(e));
     const std::vector<std::string> expected = {
-        "double tape +Z", "secoué X Z", "pris en main (incliné)",
-        "commence à bouger", "retourné", "inclinaison changée"};
+        "double tape +Z",    "secoué X Z", "pris en main (incliné)",
+        "commence à bouger", "retourné",   "inclinaison changée"};
     EXPECT_EQ(texts, expected);
 }
 

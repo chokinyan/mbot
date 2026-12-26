@@ -16,8 +16,8 @@ namespace robot::motor {
 /**
  * @brief Transmet au Mega l'angle des 4 roues directrices.
  *
- * Reçoit un MotorState par roue sur `angular` et n'utilise que son champ `angle`. Un message dont `ok`
- * est faux est ignoré.
+ * Reçoit un MotorState par roue sur `angular` et n'utilise que son champ `angle`. Un message dont
+ * `ok` est faux est ignoré.
  */
 class AngularNode : public rclcpp::Node {
   public:
@@ -27,7 +27,7 @@ class AngularNode : public rclcpp::Node {
      * @param options options ROS du nœud ; la valeur par défaut convient.
      */
     explicit AngularNode(std::shared_ptr<driver::MegaLink> link,
-                      const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
+                         const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
   private:
     std::shared_ptr<driver::MegaLink> link_; ///< Liaison partagée avec le Mega.
