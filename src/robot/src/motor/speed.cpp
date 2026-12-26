@@ -1,28 +1,21 @@
+/**
+ * @file speed.cpp
+ * @brief Nœud `speed`.
+ */
 #include "robot/motor/speed.hpp"
+#include "robot/motor/kinematics.hpp"
 #include "robot/node.hpp"
-
-using namespace std::chrono_literals;
 
 namespace robot::motor {
 
-SpeedNode::SpeedNode(const rclcpp::NodeOptions &options) : Node("speed", options) {
-    pub_ = create_publisher<robot_interfaces::msg::MotorState>(robot::SPEED_TOPIC, rclcpp::SensorDataQoS());
-    timer_ = create_wall_timer(20ms, [this]() { publish(); });
-    sub_ = create_subscription<std_msgs::msg::String>(
-        robot::MOTOR_CMD_TOPIC, 10, std::bind(&SpeedNode::on_message, this, std::placeholders::_1));
-}
-
-void SpeedNode::publish() {
-    robot_interfaces::msg::MotorState msg;
-    msg.header.stamp = now();
-    msg.speed = 0.5f;
-    msg.ok = true;
-    // à remplir avec la vraie mesure
-    pub_->publish(msg);
-}
-
-void SpeedNode::on_message(const std_msgs::msg::String &msg) {
-    RCLCPP_INFO(get_logger(), "reçu : %s", msg.data.c_str());
+SpeedNode::SpeedNode(std::shared_ptr<driver::MegaLink> link, const rclcpp::NodeOptions &options)
+    : Node("speed", options), link_(std::move(link)) {
+    sub_ = create_subscription<sensor_msgs::msg::JointState>(
+        robot::SPEED_TOPIC, 10, [this](const sensor_msgs::msg::JointState &msg) {
+            // Un nom inconnu donne la roue 0, que MegaLink ignore
+            for (size_t i = 0; i < msg.name.size() && i < msg.velocity.size(); ++i)
+                link_->setSpeed(wheelId(msg.name[i]), msg.velocity[i] * WHEEL_RADIUS_M);
+        });
 }
 
 } // namespace robot::motor

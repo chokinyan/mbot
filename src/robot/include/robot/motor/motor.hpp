@@ -1,0 +1,64 @@
+/**
+ * @file motor.hpp
+ * @brief Nœud `motor` : de l'ordre du rover aux consignes des roues.
+ */
+#pragma once
+
+#include "robot/driver/mega_link.hpp"
+#include "robot/latest.hpp"
+#include "robot/motor/kinematics.hpp"
+
+#include <memory>
+
+#include <geometry_msgs/msg/twist.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
+
+namespace robot::motor {
+
+/**
+ * @brief Traduit l'ordre du rover en consignes par roue, et résume les encodeurs.
+ *
+ * - Aller : `motor_cmd` -> limit() -> wheelTargets() -> `speed` et `angular`.
+ * - Retour : `encoder` -> `motor`, où s'ajoutent les angles demandés (`FL_steer`...), car les
+ *   servos n'ont pas de retour. Rien n'est publié si les encodeurs se taisent.
+ *
+ * Les consignes sont répétées toutes les 50 ms, car MegaLink les oublie après 300 ms. Sans ordre
+ * depuis 0,5 s, les vitesses passent à zéro.
+ *
+ * Paramètres (robot.yaml, section `/motor`) : `port`, `baudrate`, `servo_ids`, `max_speed`.
+ */
+class MotorNode : public rclcpp::Node {
+  public:
+    /**
+     * @brief Construit le nœud et ouvre la liaison avec le Mega.
+     * @param options options ROS du nœud ; la valeur par défaut convient.
+     * @throws robot_common::ConfigError si un réglage est inutilisable, par exemple si `servo_ids`
+     * n'a pas 4 valeurs différentes prises parmi 1, 3, 4 et 6.
+     */
+    explicit MotorNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
+
+    /// @brief Liaison avec le Mega, à donner à SpeedNode, AngularNode et EncoderNode.
+    /// @return le pointeur partagé, jamais nul.
+    std::shared_ptr<driver::MegaLink> link() const { return link_; }
+
+  private:
+    /// @brief Publie les consignes et le résumé des roues. Appelée toutes les 50 ms.
+    void update();
+
+    std::shared_ptr<driver::MegaLink> link_; ///< Seul accès au port série du Mega.
+    double max_speed_ = 0;                   ///< Paramètre `max_speed`, en m/s.
+    Latest<Drive> command_;                  ///< Dernier ordre, déjà limité.
+    WheelTargets targets_;                   ///< Consignes en cours.
+    Latest<sensor_msgs::msg::JointState> encoder_; ///< Dernière mesure des roues.
+
+    using JointState = sensor_msgs::msg::JointState; ///< Pour raccourcir ce qui suit.
+    rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_; ///< Entrée `motor_cmd`.
+    rclcpp::Subscription<JointState>::SharedPtr encoder_sub_;            ///< Entrée `encoder`.
+    rclcpp::Publisher<JointState>::SharedPtr speed_pub_;                 ///< Sortie `speed`.
+    rclcpp::Publisher<JointState>::SharedPtr angular_pub_;               ///< Sortie `angular`.
+    rclcpp::Publisher<JointState>::SharedPtr state_pub_;                 ///< Sortie `motor`.
+    rclcpp::TimerBase::SharedPtr timer_;                                    ///< Appelle update().
+};
+
+} // namespace robot::motor

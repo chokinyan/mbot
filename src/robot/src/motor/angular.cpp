@@ -1,26 +1,23 @@
+/**
+ * @file angular.cpp
+ * @brief Nœud `angular`.
+ */
 #include "robot/motor/angular.hpp"
+#include "robot/motor/kinematics.hpp"
 #include "robot/node.hpp"
 
-using namespace std::chrono_literals;
+#include <cmath>
 
 namespace robot::motor {
 
-AngularNode::AngularNode(const rclcpp::NodeOptions &options) : Node("angular", options) {
-    pub_ = create_publisher<std_msgs::msg::String>("angular", rclcpp::SensorDataQoS());
-    timer_ = create_wall_timer(20ms, [this]() { publish(); });
-    sub_ = create_subscription<std_msgs::msg::String>(
-        robot::MOTOR_CMD_TOPIC, 10,
-        std::bind(&AngularNode::on_message, this, std::placeholders::_1));
-}
-
-void AngularNode::publish() {
-    std_msgs::msg::String msg;
-    msg.data = "from angular";
-    pub_->publish(msg);
-}
-
-void AngularNode::on_message(const std_msgs::msg::String &msg) {
-    RCLCPP_INFO(get_logger(), "reçu : %s", msg.data.c_str());
+AngularNode::AngularNode(std::shared_ptr<driver::MegaLink> link, const rclcpp::NodeOptions &options)
+    : Node("angular", options), link_(std::move(link)) {
+    sub_ = create_subscription<sensor_msgs::msg::JointState>(
+        robot::ANGULAR_TOPIC, 10, [this](const sensor_msgs::msg::JointState &msg) {
+            // Un nom inconnu donne la roue 0, que MegaLink ignore
+            for (size_t i = 0; i < msg.name.size() && i < msg.position.size(); ++i)
+                link_->setAngle(wheelId(msg.name[i]), msg.position[i] * 180.0 / M_PI);
+        });
 }
 
 } // namespace robot::motor

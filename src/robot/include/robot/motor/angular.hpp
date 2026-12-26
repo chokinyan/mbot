@@ -1,21 +1,37 @@
+/**
+ * @file angular.hpp
+ * @brief Nœud `angular` : angle des roues directrices.
+ */
 #pragma once
 
+#include "robot/driver/mega_link.hpp"
+
+#include <memory>
+
 #include <rclcpp/rclcpp.hpp>
-#include <std_msgs/msg/string.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
 
 namespace robot::motor {
 
+/**
+ * @brief Transmet au Mega l'angle des 4 roues directrices.
+ *
+ * Reçoit un JointState sur `angular` : `name` = roue (FL, FR, BL, BR), `position` = angle de la
+ * roue (pas du servo) en rad, + = gauche.
+ */
 class AngularNode : public rclcpp::Node {
   public:
-    explicit AngularNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
+    /**
+     * @brief Construit le nœud et l'abonne à son topic.
+     * @param link liaison avec le Mega, partagée (voir MotorNode::link()).
+     * @param options options ROS du nœud ; la valeur par défaut convient.
+     */
+    explicit AngularNode(std::shared_ptr<driver::MegaLink> link,
+                         const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
 
   private:
-    void publish();
-    void on_message(const std_msgs::msg::String &msg);
-
-    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_;
-    rclcpp::TimerBase::SharedPtr timer_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
+    std::shared_ptr<driver::MegaLink> link_; ///< Liaison partagée avec le Mega.
+    rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr sub_; ///< Entrée `angular`.
 };
 
 } // namespace robot::motor
