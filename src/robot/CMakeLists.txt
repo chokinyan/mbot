@@ -18,6 +18,12 @@ add_library(robot_nodes
   src/motor/speed.cpp
   src/motor/encoder.cpp
   src/motor/angular.cpp
+  src/driver/bno08x.cpp
+  src/driver/ydlidar_x4.cpp
+  src/driver/hcsr04.cpp
+  src/driver/mega_link.cpp
+  src/driver/worker.cpp
+  src/driver/usb_ports.cpp
 )
 target_include_directories(robot_nodes PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
