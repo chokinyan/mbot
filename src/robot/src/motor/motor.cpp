@@ -1,3 +1,7 @@
+/**
+ * @file motor.cpp
+ * @brief Nœud `motor`.
+ */
 #include "robot/motor/motor.hpp"
 #include "robot/node.hpp"
 

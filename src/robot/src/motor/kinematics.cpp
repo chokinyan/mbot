@@ -1,3 +1,7 @@
+/**
+ * @file kinematics.cpp
+ * @brief Calcul de la vitesse et de l'angle des roues.
+ */
 #include "robot/motor/kinematics.hpp"
 
 #include <algorithm>
@@ -10,6 +14,7 @@ Drive limit(const Drive &drive, double max_speed) {
         return {};
     Drive out;
     out.v = std::clamp(drive.v, -max_speed, max_speed);
+    // Sur un cercle de rayon R : v = omega * R
     const double max_omega = std::abs(out.v) / MIN_TURN_RADIUS_M;
     out.omega = std::clamp(drive.omega, -max_omega, max_omega);
     return out;
@@ -19,6 +24,7 @@ WheelTargets wheelTargets(const Drive &drive) {
     WheelTargets out;
     for (size_t i = 0; i < WHEELS.size(); ++i) {
         const Wheel &wheel = WHEELS[i];
+        // Vitesse du sol sous ce point du rover, vers l'avant et vers la gauche
         const double vx = drive.v - drive.omega * wheel.y, vy = drive.omega * wheel.x;
         if (!wheel.steerable) {
             out.speed[i] = vx;
@@ -29,6 +35,7 @@ WheelTargets wheelTargets(const Drive &drive) {
             angle -= M_PI;
         else if (angle < -M_PI_2)
             angle += M_PI;
+        // La roue est à côté de son pivot : elle parcourt un cercle un peu plus grand ou plus petit
         const double side = wheel.y > 0 ? 1.0 : -1.0;
         out.speed[i] = vx * std::cos(angle) + vy * std::sin(angle) -
                        drive.omega * side * WHEEL_OFFSET_M;

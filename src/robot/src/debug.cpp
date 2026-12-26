@@ -1,3 +1,7 @@
+/**
+ * @file debug.cpp
+ * @brief Nœud `debug` : une fonction print() par type de message.
+ */
 #include "robot/debug.hpp"
 #include "robot/node.hpp"
 
@@ -21,23 +25,35 @@ namespace robot {
 
 namespace {
 
+/**
+ * @brief Écrit un booléen en français.
+ * @param ok valeur.
+ * @return « oui » ou « non ».
+ */
 const char *yes(bool ok) { return ok ? "oui" : "non"; }
 
-// Une surcharge par type de message
+/** @name Mise en texte des messages
+ *  Une fonction print() par type. Pour un nouveau type : en ajouter une ici, puis un relay() dans le
+ *  constructeur de DebugNode.
+ *  @{ */
+/// @brief Écrit un ordre de déplacement. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::DriveCmd &in) {
     out << "v=" << in.v << " omega=" << in.omega;
 }
 
+/// @brief Écrit la consigne d'une roue. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::MotorState &in) {
     out << "id=" << int(in.id_moteur) << " speed=" << in.speed << " angle=" << in.angle
         << " ok=" << yes(in.ok);
 }
 
+/// @brief Écrit la mesure d'une roue. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::Encoder &in) {
     out << "id=" << int(in.id_moteur) << " encoder=" << in.encoder << " speed=" << in.speed
         << " ok=" << yes(in.ok);
 }
 
+/// @brief Écrit le résumé des roues. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::Motors &in) {
     out << "ok=" << yes(in.ok) << " speed=";
     for (const float speed : in.speed)
@@ -47,19 +63,23 @@ void print(std::ostream &out, const msg::Motors &in) {
         out << angle << ' ';
 }
 
+/// @brief Écrit une orientation. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::Imu &in) {
     out << "roll=" << in.roll << " pitch=" << in.pitch << " yaw=" << in.yaw
         << " calibration=" << int(in.calibration);
 }
 
+/// @brief Écrit un mouvement. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::ImuMotion &in) {
     out << "bouge=" << yes(in.moving) << " penche=" << in.tilt_deg << " gyro=" << in.gyro[0] << ' '
         << in.gyro[1] << ' ' << in.gyro[2] << " accel=" << in.accel[0] << ' ' << in.accel[1] << ' '
         << in.accel[2] << " stabilite=" << int(in.stability);
 }
 
+/// @brief Écrit une détection. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::ImuEvent &in) { out << in.text; }
 
+/// @brief Écrit un tour de lidar : fréquence et nombre de mesures valides. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::Lidar &in) {
     int valid = 0;
     for (const float range : in.ranges_m)
@@ -67,10 +87,12 @@ void print(std::ostream &out, const msg::Lidar &in) {
     out << "freq=" << in.scan_frequency_hz << " mesures=" << valid << '/' << in.ranges_m.size();
 }
 
+/// @brief Écrit une distance. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::UltraSon &in) {
     out << "id=" << int(in.id) << " distance=" << in.distance << " mm";
 }
 
+/// @brief Écrit le résumé des capteurs. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::Sensors &in) {
     out << "imu=" << yes(in.imu_ok) << " yaw=" << in.yaw << " penche=" << in.tilt_deg
         << " bouge=" << yes(in.moving) << " lidar=" << yes(in.lidar_ok)
@@ -79,11 +101,13 @@ void print(std::ostream &out, const msg::Sensors &in) {
         out << (in.ul_ok[i] ? std::to_string(in.ul_mm[i]) : "absent") << ' ';
 }
 
+/// @brief Écrit l'état général. @param out sortie. @param in message.
 void print(std::ostream &out, const msg::RoverState &in) {
     out << "imu=" << yes(in.imu_ok) << " lidar=" << yes(in.lidar_ok) << " ul=" << yes(in.ul_ok)
         << " mega=" << yes(in.mega_ok) << " porte=" << yes(in.lifted)
         << " renverse=" << yes(in.tipped) << " v=" << in.v << " omega=" << in.omega;
 }
+/** @} */
 
 } // namespace
 

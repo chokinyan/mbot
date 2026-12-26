@@ -1,3 +1,7 @@
+/**
+ * @file ydlidar_x4.cpp
+ * @brief Driver série du lidar YDLIDAR X4.
+ */
 #include "robot/driver/ydlidar_x4.hpp"
 
 #include <algorithm>
@@ -13,18 +17,26 @@
 #include <unistd.h>
 
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock;
+using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
 namespace robot::driver {
 
 namespace {
 
-constexpr uint8_t CMD_FORCE_STOP = 0x00, CMD_SCAN = 0x60, CMD_STOP = 0x65;
-constexpr size_t HEADER_SIZE = 10;
-constexpr size_t MAX_SAMPLES = 80;         // par paquet, limite du SDK officiel
-constexpr size_t MAX_POINTS_PER_SCAN = 1100; // 5000 points/s à 5 Hz, plus une marge
-constexpr float MIN_RANGE_M = 0.12f, MAX_RANGE_M = 10.0f;
+constexpr uint8_t CMD_FORCE_STOP = 0x00;     ///< Arrêt forcé.
+constexpr uint8_t CMD_SCAN = 0x60;           ///< Début du scan.
+constexpr uint8_t CMD_STOP = 0x65;           ///< Fin du scan.
+constexpr size_t HEADER_SIZE = 10;           ///< Octets avant les mesures d'un paquet.
+constexpr size_t MAX_SAMPLES = 80;           ///< Mesures par paquet, limite du SDK officiel
+constexpr size_t MAX_POINTS_PER_SCAN = 1100; ///< 5000 points/s à 5 Hz, plus une marge
+constexpr float MIN_RANGE_M = 0.12f;         ///< Portée minimale du X4.
+constexpr float MAX_RANGE_M = 10.0f;         ///< Portée maximale du X4.
 
+/**
+ * @brief Lit un entier de 16 bits, octet de poids faible en premier.
+ * @param p premier octet.
+ * @return la valeur.
+ */
 uint16_t u16(const uint8_t *p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
 
 } // namespace
@@ -86,7 +98,9 @@ void X4Decoder::onPacket(const uint8_t *p) {
         return; // tour pris en route : incomplet
 
     const size_t samples = p[3];
+    // Angles en 1/64 de degré, décalés d'un bit (le bit de contrôle)
     const double first = (u16(p + 4) >> 1) / 64.0, last = (u16(p + 6) >> 1) / 64.0;
+    // Le paquet peut passer par 360 degrés : l'écart reste positif
     const double span = last < first ? last - first + 360.0 : last - first;
     const double step = samples > 1 ? span / static_cast<double>(samples - 1) : 0.0;
     for (size_t i = 0; i < samples; ++i) {

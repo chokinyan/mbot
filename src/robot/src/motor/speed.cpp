@@ -1,3 +1,7 @@
+/**
+ * @file speed.cpp
+ * @brief Nœud `speed`.
+ */
 #include "robot/motor/speed.hpp"
 #include "robot/node.hpp"
 

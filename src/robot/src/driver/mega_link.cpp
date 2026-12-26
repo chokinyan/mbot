@@ -1,3 +1,7 @@
+/**
+ * @file mega_link.cpp
+ * @brief Liaison série avec l'Arduino Mega.
+ */
 #include "robot/driver/mega_link.hpp"
 
 #include <algorithm>
@@ -16,11 +20,17 @@ namespace robot::driver {
 
 namespace {
 
-constexpr auto SEND_PERIOD = 50ms;
-constexpr auto COMMAND_LIFETIME = 300ms; // plus court que MEGA_TIMEOUT_MS
-constexpr auto STATE_LIFETIME = 500ms;
-constexpr size_t OVERHEAD = 5; // AA 55 type longueur ... somme
+constexpr auto SEND_PERIOD = 50ms;       ///< Une commande toutes les 50 ms.
+constexpr auto COMMAND_LIFETIME = 300ms; ///< Vie d'une consigne de vitesse, plus court que MEGA_TIMEOUT_MS
+constexpr auto STATE_LIFETIME = 500ms;   ///< Au-delà, le Mega est considéré absent.
+constexpr size_t OVERHEAD = 5; ///< Octets autour des données : AA 55 type longueur ... somme
 
+/**
+ * @brief Somme de contrôle d'une trame.
+ * @param from_type premier octet compté : le type.
+ * @param n nombre d'octets : type, longueur et données.
+ * @return la somme modulo 256.
+ */
 uint8_t checksum(const uint8_t *from_type, size_t n) {
     uint8_t sum = 0;
     for (size_t i = 0; i < n; ++i)
@@ -28,10 +38,20 @@ uint8_t checksum(const uint8_t *from_type, size_t n) {
     return sum;
 }
 
+/**
+ * @brief Arrondit et limite une valeur à 16 bits, pour éviter qu'elle change de signe.
+ * @param value valeur, jamais NaN ici.
+ * @return l'entier le plus proche.
+ */
 int16_t toInt16(double value) {
     return static_cast<int16_t>(std::lround(std::clamp(value, -32767.0, 32767.0)));
 }
 
+/**
+ * @brief Constante système correspondant à une vitesse.
+ * @param baudrate vitesse en bauds.
+ * @return la constante, B0 si la vitesse n'est pas gérée.
+ */
 speed_t speedConstant(unsigned baudrate) {
     switch (baudrate) {
     case 9600:
@@ -66,7 +86,7 @@ void MegaDecoder::feed(const uint8_t *data, size_t n) {
         const uint8_t *p = &buffer_[pos];
         if (p[0] != MEGA_SYNC1 || p[1] != MEGA_SYNC2 || p[2] != MEGA_STATE ||
             p[3] != sizeof(MegaState)) {
-            ++pos;
+            ++pos; // pas un début de trame : essayer l'octet suivant
             continue;
         }
         const size_t size = p[3] + OVERHEAD;
@@ -157,6 +177,7 @@ void MegaLink::run() {
     while (!stop_) {
         if (!open()) {
             close();
+            // 2 s avant de réessayer, par petits morceaux pour pouvoir s'arrêter vite
             for (int i = 0; i < 20 && !stop_; ++i)
                 std::this_thread::sleep_for(100ms);
             continue;

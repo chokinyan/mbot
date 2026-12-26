@@ -6,6 +6,7 @@ ROS 2 Jazzy, C++. Le programme de l'Arduino Mega n'est pas dans ce dépôt.
 ./build.sh          # compiler
 ./build.sh run      # compiler et lancer le rover
 ./build.sh carte    # cartographier, dans un 2e terminal
+./build.sh doc      # documentation du code, à ouvrir dans un navigateur
 ```
 
 | Dossier | Contenu |
@@ -17,6 +18,9 @@ ROS 2 Jazzy, C++. Le programme de l'Arduino Mega n'est pas dans ce dépôt.
 | `doc/` | toute la documentation (versions PDF des guides dans `doc/pdf/`) |
 
 ## Documentation
+
+**Le code** : `./build.sh doc`, puis ouvrir `build/doxygen/html/index.html`. Sans écran sur la machine :
+`python3 -m http.server -d build/doxygen/html 8000`, puis `http://<adresse de la machine>:8000`.
 
 **À jour, pour utiliser le rover**
 - [Mise en route](doc/MISE_EN_ROUTE.md) : préparer le Pi, topics, conduite, échanges avec le Mega

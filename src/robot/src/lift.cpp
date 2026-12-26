@@ -1,3 +1,7 @@
+/**
+ * @file lift.cpp
+ * @brief Calcul de « porté » et « renversé ».
+ */
 #include "robot/lift.hpp"
 
 using namespace std::chrono_literals;

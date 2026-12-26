@@ -1,3 +1,7 @@
+/**
+ * @file imu.cpp
+ * @brief Nœud `imu` : thread du capteur, publications et services.
+ */
 #include "robot/sensor/imu.hpp"
 #include "robot/node.hpp"
 
@@ -68,6 +72,7 @@ rclcpp::Service<ImuNode::Trigger>::SharedPtr ImuNode::addService(const std::stri
 }
 
 void ImuNode::serve(bool ready) {
+    // Vider la liste d'abord : exécuter une demande est long, le verrou ne doit pas durer
     std::deque<std::function<void(bool)>> requests;
     {
         const std::lock_guard<std::mutex> lock(requests_mutex_);
@@ -88,6 +93,7 @@ void ImuNode::run() {
         if (!sensor_.begin(device, address, report)) {
             RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000, "IMU absente : %s",
                                  sensor_.error().c_str());
+            // 2 s avant de réessayer, sans laisser les services sans réponse
             for (int i = 0; i < 20 && !stop_ && rclcpp::ok(); ++i) {
                 serve(false);
                 std::this_thread::sleep_for(100ms);
@@ -111,6 +117,7 @@ void ImuNode::run() {
             while (sensor_.take(e))
                 publish(e);
             serve(true);
+            // 2 s : le temps que la puce ait répondu pour toutes les fonctions
             if (!checked && std::chrono::steady_clock::now() - start > 2s) {
                 reportUnconfirmed();
                 checked = true;

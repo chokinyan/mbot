@@ -1,8 +1,7 @@
-// Pont entre les types du rover et ceux que slam_toolbox exige :
-//   /lidar         -> /scan (sensor_msgs/LaserScan)
-//   /motor + /imu  -> /odom et la transformation odom -> base_link
-//   /main          -> pause pendant que le rover est porté
-// Les types standards de ROS restent dans ce package.
+/**
+ * @file mapping_bridge.cpp
+ * @brief Pont entre les types du rover et ceux que slam_toolbox exige.
+ */
 #include "robot_mapping/odometry.hpp"
 
 #include <limits>
@@ -26,10 +25,16 @@ using robot_interfaces::msg::RoverState;
 
 namespace {
 
-constexpr double DEG = M_PI / 180.0;
-constexpr double IMU_TIMEOUT_S = 0.5;
-constexpr size_t MIDDLE_RIGHT = 1, MIDDLE_LEFT = 4; // ID 2 et 5
+constexpr double DEG = M_PI / 180.0; ///< Un degré, en radians.
+constexpr double IMU_TIMEOUT_S = 0.5; ///< Au-delà, l'IMU est considérée muette.
+constexpr size_t MIDDLE_RIGHT = 1;    ///< Case de la roue du milieu droite (ID 2).
+constexpr size_t MIDDLE_LEFT = 4;     ///< Case de la roue du milieu gauche (ID 5).
 
+/**
+ * @brief Quaternion d'une rotation à plat.
+ * @param yaw cap, en radians.
+ * @return le quaternion.
+ */
 geometry_msgs::msg::Quaternion fromYaw(double yaw) {
     geometry_msgs::msg::Quaternion q;
     q.z = std::sin(yaw / 2);
@@ -39,8 +44,23 @@ geometry_msgs::msg::Quaternion fromYaw(double yaw) {
 
 } // namespace
 
+/**
+ * @brief Nœud `mapping_bridge` : donne à slam_toolbox ce dont il a besoin.
+ *
+ * | Entrée | Sortie |
+ * |---|---|
+ * | `/lidar` | `/scan` (`sensor_msgs/LaserScan`) |
+ * | `/motor` et `/imu` | `/odom`, et la transformation `odom` -> `base_link` |
+ * | `/main` | rien : met la carte en pause pendant que le rover est porté |
+ *
+ * Paramètres (cartographie.yaml) : `lidar_x`, `lidar_y`, `lidar_z`, `max_tilt_deg`,
+ * `pause_if_lifted`.
+ *
+ * @see doc/CARTOGRAPHIE.md
+ */
 class MappingBridge : public rclcpp::Node {
   public:
+    /// @brief Construit le nœud et annonce une fois la position du lidar sur le rover.
     MappingBridge() : Node("mapping_bridge") {
         max_tilt_deg_ = declare_parameter("max_tilt_deg", 10.0);
         pause_if_lifted_ = declare_parameter("pause_if_lifted", true);
@@ -68,12 +88,17 @@ class MappingBridge : public rclcpp::Node {
     }
 
   private:
+    /// @brief Met à jour le cap et l'inclinaison. @param msg orientation reçue.
     void onImu(const Imu &msg) {
         imu_time_ = now();
         tilt_deg_ = std::max(std::abs(msg.roll), std::abs(msg.pitch));
         odometry_.imuYaw(msg.yaw * DEG);
     }
 
+    /**
+     * @brief Avance la position et la publie, même sans encodeurs : slam_toolbox l'attend.
+     * @param msg résumé des roues.
+     */
     void onMotor(const Motors &msg) {
         const rclcpp::Time stamp = msg.header.stamp;
         if (imu_time_.nanoseconds() != 0 && (now() - imu_time_).seconds() > IMU_TIMEOUT_S) {
@@ -110,6 +135,10 @@ class MappingBridge : public rclcpp::Node {
         odom_pub_->publish(odom);
     }
 
+    /**
+     * @brief Convertit un tour en LaserScan. L'ignore si le rover est penché ou porté.
+     * @param msg tour reçu.
+     */
     void onLidar(const Lidar &msg) {
         if (tilt_deg_ > max_tilt_deg_) { // le lidar viserait le sol ou le plafond
             RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
@@ -139,21 +168,30 @@ class MappingBridge : public rclcpp::Node {
         scan_pub_->publish(scan);
     }
 
-    robot_mapping::Odometry odometry_;
-    double max_tilt_deg_ = 0, tilt_deg_ = 0;
-    bool pause_if_lifted_ = true, lifted_ = false;
-    rclcpp::Time imu_time_{0, 0, RCL_ROS_TIME}, last_motor_{0, 0, RCL_ROS_TIME};
+    robot_mapping::Odometry odometry_; ///< Position estimée.
+    double max_tilt_deg_ = 0;          ///< Inclinaison au-delà de laquelle un tour est ignoré.
+    double tilt_deg_ = 0;              ///< Inclinaison actuelle.
+    bool pause_if_lifted_ = true;      ///< Paramètre du même nom.
+    bool lifted_ = false;              ///< Le rover est porté.
+    rclcpp::Time imu_time_{0, 0, RCL_ROS_TIME};   ///< Dernier `imu` ; 0 = jamais reçu.
+    rclcpp::Time last_motor_{0, 0, RCL_ROS_TIME}; ///< Dernier `motor` ; 0 = jamais reçu.
 
-    tf2_ros::TransformBroadcaster tf_{*this};
-    tf2_ros::StaticTransformBroadcaster static_tf_{*this};
-    rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr scan_pub_;
-    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
-    rclcpp::Subscription<Imu>::SharedPtr imu_sub_;
-    rclcpp::Subscription<Motors>::SharedPtr motor_sub_;
-    rclcpp::Subscription<RoverState>::SharedPtr state_sub_;
-    rclcpp::Subscription<Lidar>::SharedPtr lidar_sub_;
+    tf2_ros::TransformBroadcaster tf_{*this};              ///< Transformation odom -> base_link.
+    tf2_ros::StaticTransformBroadcaster static_tf_{*this}; ///< Position fixe du lidar.
+    rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr scan_pub_; ///< Sortie `scan`.
+    rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;     ///< Sortie `odom`.
+    rclcpp::Subscription<Imu>::SharedPtr imu_sub_;     ///< Entrée `imu`.
+    rclcpp::Subscription<Motors>::SharedPtr motor_sub_; ///< Entrée `motor`.
+    rclcpp::Subscription<RoverState>::SharedPtr state_sub_; ///< Entrée `main`.
+    rclcpp::Subscription<Lidar>::SharedPtr lidar_sub_; ///< Entrée `lidar`.
 };
 
+/**
+ * @brief Lance le nœud mapping_bridge.
+ * @param argc nombre d'arguments.
+ * @param argv arguments.
+ * @return 0 après un arrêt normal.
+ */
 int main(int argc, char **argv) {
     rclcpp::init(argc, argv);
     rclcpp::spin(std::make_shared<MappingBridge>());

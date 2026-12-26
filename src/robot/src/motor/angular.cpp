@@ -1,3 +1,7 @@
+/**
+ * @file angular.cpp
+ * @brief Nœud `angular`.
+ */
 #include "robot/motor/angular.hpp"
 #include "robot/node.hpp"
 

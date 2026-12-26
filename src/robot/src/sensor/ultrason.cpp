@@ -1,9 +1,13 @@
+/**
+ * @file ultrason.cpp
+ * @brief Nœud `ul`.
+ */
 #include "robot/sensor/ultrason.hpp"
 
 #include <stdexcept>
 
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock;
+using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
 namespace robot::sensor {
 

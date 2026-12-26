@@ -1,3 +1,7 @@
+/**
+ * @file rover.cpp
+ * @brief Nœud `main` : choix de l'ordre envoyé aux moteurs.
+ */
 #include "robot/rover.hpp"
 #include "robot/node.hpp"
 
@@ -33,6 +37,7 @@ RoverNode::RoverNode(const rclcpp::NodeOptions &options) : Node("main", options)
 
 void RoverNode::update() {
     const auto time = Clock::now();
+    // Une information de plus de 0,5 s ne compte plus
     const auto fresh = [time](Clock::time_point t) {
         return t != Clock::time_point{} && time - t < 500ms;
     };

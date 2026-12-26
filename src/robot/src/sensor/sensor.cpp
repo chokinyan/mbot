@@ -1,3 +1,7 @@
+/**
+ * @file sensor.cpp
+ * @brief Nœud `sensor`.
+ */
 #include "robot/sensor/sensor.hpp"
 
 using namespace std::chrono_literals;
@@ -23,7 +27,7 @@ SensorNode::SensorNode(const rclcpp::NodeOptions &options) : Node("sensor", opti
             lidar_time_ = Clock::now();
             state_.lidar_nearest_m = 0;
             state_.lidar_nearest_deg = 0;
-            for (size_t i = 0; i < msg.ranges_m.size(); ++i) {
+            for (size_t i = 0; i < msg.ranges_m.size(); ++i) { // garder l'obstacle le plus proche
                 const float range = msg.ranges_m[i];
                 if (range <= 0 || (state_.lidar_nearest_m > 0 && range >= state_.lidar_nearest_m))
                     continue;
@@ -44,6 +48,7 @@ SensorNode::SensorNode(const rclcpp::NodeOptions &options) : Node("sensor", opti
 
 void SensorNode::publish() {
     const auto time = Clock::now();
+    // Un capteur silencieux depuis 1 s est considéré absent
     const auto fresh = [time](Clock::time_point t) {
         return t != Clock::time_point{} && time - t < 1s;
     };

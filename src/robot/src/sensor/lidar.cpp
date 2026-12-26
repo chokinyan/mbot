@@ -1,3 +1,7 @@
+/**
+ * @file lidar.cpp
+ * @brief Nœud `lidar`.
+ */
 #include "robot/sensor/lidar.hpp"
 #include "robot/node.hpp"
 
@@ -8,7 +12,7 @@ using namespace std::chrono_literals;
 namespace robot::sensor {
 
 namespace {
-constexpr int BINS = 360; // une case par degré
+constexpr int BINS = 360; ///< Nombre de cases d'un tour : une par degré.
 }
 
 LidarNode::LidarNode(const rclcpp::NodeOptions &options) : Node("lidar", options) {
@@ -35,6 +39,7 @@ void LidarNode::run() {
         if (!sensor_.begin(port, baudrate)) {
             RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000, "LIDAR absent : %s",
                                  sensor_.error().c_str());
+            // 2 s avant de réessayer, par petits morceaux pour pouvoir s'arrêter vite
             for (int i = 0; i < 20 && !stop_ && rclcpp::ok(); ++i)
                 std::this_thread::sleep_for(100ms);
             continue;
@@ -62,6 +67,7 @@ void LidarNode::publish(const driver::LidarScan &scan) {
     msg.scan_frequency_hz = scan.frequency_hz;
     msg.ranges_m.assign(BINS, 0.0f);
     for (const auto &point : scan.points) {
+        // Case la plus proche, ramenée entre 0 et 359 même si l'angle est négatif
         const long degree = std::lround((point.angle_deg + angle_offset_deg_) * BINS / 360.0);
         float &range = msg.ranges_m[static_cast<size_t>(((degree % BINS) + BINS) % BINS)];
         if (range == 0.0f || point.distance_m < range) // on garde l'obstacle le plus proche

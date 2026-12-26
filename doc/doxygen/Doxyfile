@@ -1,0 +1,59 @@
+# Documentation du code : ./build.sh doc   (lancé depuis la racine du projet)
+PROJECT_NAME           = "Rover mbot"
+PROJECT_BRIEF          = "Code du Raspberry Pi (ROS 2 Jazzy, C++)"
+OUTPUT_LANGUAGE        = French
+OUTPUT_DIRECTORY       = build/doxygen
+GENERATE_LATEX         = NO
+
+# Ce qui est lu
+INPUT                  = doc/doxygen/accueil.md \
+                         doc/MISE_EN_ROUTE.md \
+                         doc/FONCTIONS_IMU.md \
+                         doc/CARTOGRAPHIE.md \
+                         src
+USE_MDFILE_AS_MAINPAGE = doc/doxygen/accueil.md
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.h *.cpp *.msg
+# bno08.* : ébauche écrite à la main, pas encore utilisée
+EXCLUDE_PATTERNS       = */test/* */bno08.hpp */bno08.cpp
+EXTENSION_MAPPING      = msg=C++
+FILTER_PATTERNS        = *.msg="python3 doc/doxygen/msg_vers_cpp.py"
+IMAGE_PATH             = doc
+STRIP_FROM_PATH        = .
+STRIP_FROM_INC_PATH    = src/robot/include src/robot_mapping/include
+# Les pages Markdown gardent leurs titres et leurs liens
+TOC_INCLUDE_HEADINGS   = 3
+MARKDOWN_ID_STYLE      = GITHUB
+
+# Ce qui est montré : tout, y compris le privé, pour comprendre le code
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = YES
+SORT_MEMBER_DOCS       = NO
+SOURCE_BROWSER         = YES
+STRIP_CODE_COMMENTS    = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+BUILTIN_STL_SUPPORT    = YES
+
+# Préprocesseur
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = "static_assert(x,y)="
+
+# Schémas (graphviz)
+HAVE_DOT               = YES
+DOT_IMAGE_FORMAT       = svg
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
+DOT_NUM_THREADS        = 2
+
+# Présentation
+GENERATE_TREEVIEW      = YES
+HTML_COLORSTYLE        = TOGGLE
+SEARCHENGINE           = YES
+
+# Avertir de tout ce qui n'est pas documenté
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_NO_PARAMDOC       = YES

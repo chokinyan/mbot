@@ -1,3 +1,7 @@
+/**
+ * @file lidar.hpp
+ * @brief Nœud `lidar` : distances tout autour du rover.
+ */
 #pragma once
 
 #include "robot/driver/ydlidar_x4.hpp"
@@ -10,20 +14,40 @@
 
 namespace robot::sensor {
 
+/**
+ * @brief Publie les tours du lidar YDLIDAR X4 sur `lidar`.
+ *
+ * Chaque tour est rangé en 360 cases d'un degré : la case 0 est devant, puis on tourne vers la gauche.
+ * La lecture se fait dans un thread, qui se reconnecte seul si le lidar est débranché.
+ *
+ * Paramètres (robot.yaml, section `/lidar`) : `port`, `baudrate`, `angle_offset_deg`.
+ *
+ * @see robot::driver::YdlidarX4
+ */
 class LidarNode : public rclcpp::Node {
   public:
+    /**
+     * @brief Construit le nœud : paramètres, topic, puis lancement du thread.
+     * @param options options ROS du nœud ; la valeur par défaut convient.
+     */
     explicit LidarNode(const rclcpp::NodeOptions &options = rclcpp::NodeOptions());
+    /// @brief Arrête le thread, donc aussi le moteur du lidar.
     ~LidarNode() override;
 
   private:
-    void run(); // boucle du thread : connexion, lecture, reconnexion
+    /// @brief Boucle du thread : connexion, lecture, reconnexion.
+    void run();
+    /**
+     * @brief Range un tour dans ses 360 cases et le publie.
+     * @param scan tour complet donné par le driver.
+     */
     void publish(const driver::LidarScan &scan);
 
-    driver::YdlidarX4 sensor_;
-    double angle_offset_deg_ = 0;
-    rclcpp::Publisher<robot_interfaces::msg::Lidar>::SharedPtr pub_;
-    std::atomic<bool> stop_{false};
-    std::thread thread_; // le flux série doit être vidé en continu
+    driver::YdlidarX4 sensor_;         ///< Le lidar. Réservé au thread.
+    double angle_offset_deg_ = 0;       ///< Ajouté à chaque angle, si le lidar est monté de travers.
+    rclcpp::Publisher<robot_interfaces::msg::Lidar>::SharedPtr pub_; ///< Sortie `lidar`.
+    std::atomic<bool> stop_{false}; ///< Demande au thread de s'arrêter.
+    std::thread thread_;             ///< Le flux série doit être vidé en continu
 };
 
 } // namespace robot::sensor

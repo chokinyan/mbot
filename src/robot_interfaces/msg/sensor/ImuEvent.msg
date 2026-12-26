@@ -10,6 +10,6 @@ uint8 SLEEP=31
 uint8 TILT=32
 uint8 POCKET=33
 uint8 CIRCLE=34
-uint8 type
+uint8 type                  # quel détecteur : une des constantes ci-dessus
 uint16 value                # détail (axes, sens), voir doc/FONCTIONS_IMU.md
 string text                 # la même chose en clair

@@ -1,3 +1,7 @@
+/**
+ * @file bno08x.cpp
+ * @brief Driver I2C de l'IMU BNO08x : protocole SHTP / SH-2.
+ */
 #include "robot/driver/bno08x.hpp"
 
 #include <algorithm>
@@ -12,32 +16,69 @@
 #include <unistd.h>
 
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock;
+using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
 namespace robot::driver {
 
 namespace {
 
-constexpr uint8_t CH_EXEC = 1, CH_CONTROL = 2, CH_INPUT = 3, CH_WAKE = 4;
-constexpr uint8_t EXEC_RESET = 0x01, EXEC_RESET_COMPLETE = 0x01;
-constexpr uint8_t ID_SET_FEATURE = 0xFD, ID_GET_FEATURE = 0xFE, ID_FEATURE_RESPONSE = 0xFC;
-constexpr uint8_t ID_COMMAND = 0xF2, ID_COMMAND_RESPONSE = 0xF1;
-constexpr uint8_t CMD_TARE = 0x03, CMD_SAVE_CALIBRATION = 0x06, AXIS_Z = 0x04;
-constexpr size_t MAX_EVENTS = 32;
-constexpr uint8_t ID_BASE_TIMESTAMP = 0xFB, ID_TIMESTAMP_REBASE = 0xFA;
-constexpr size_t MAX_RECEIVE = 1024, MAX_SEND = 128; // valeurs de la bibliothèque Ceva
+// Canaux SHTP
+constexpr uint8_t CH_EXEC = 1;    ///< Redémarrage.
+constexpr uint8_t CH_CONTROL = 2; ///< Réglages et commandes.
+constexpr uint8_t CH_INPUT = 3;   ///< Mesures.
+constexpr uint8_t CH_WAKE = 4;    ///< Mesures des fonctions « réveil », même format.
 
+// Canal 1
+constexpr uint8_t EXEC_RESET = 0x01;          ///< Demande de redémarrage.
+constexpr uint8_t EXEC_RESET_COMPLETE = 0x01; ///< Redémarrage terminé.
+
+// Canal 2
+constexpr uint8_t ID_SET_FEATURE = 0xFD;       ///< Activer une fonction.
+constexpr uint8_t ID_GET_FEATURE = 0xFE;       ///< Demander ses réglages actuels.
+constexpr uint8_t ID_FEATURE_RESPONSE = 0xFC;  ///< Réponse à la demande précédente.
+constexpr uint8_t ID_COMMAND = 0xF2;           ///< Envoyer une commande.
+constexpr uint8_t ID_COMMAND_RESPONSE = 0xF1;  ///< Résultat d'une commande.
+constexpr uint8_t CMD_TARE = 0x03;             ///< Commande : remise à zéro.
+constexpr uint8_t CMD_SAVE_CALIBRATION = 0x06; ///< Commande : garder la calibration.
+constexpr uint8_t AXIS_Z = 0x04;               ///< Remise à zéro du cap seulement.
+
+constexpr size_t MAX_EVENTS = 32; ///< Au-delà, le plus ancien événement est oublié.
+
+// Canaux 3 et 4 : heures
+constexpr uint8_t ID_BASE_TIMESTAMP = 0xFB;   ///< Heure de référence du paquet.
+constexpr uint8_t ID_TIMESTAMP_REBASE = 0xFA; ///< Décale cette référence.
+
+constexpr size_t MAX_RECEIVE = 1024; ///< Plus grand paquet accepté (bibliothèque Ceva).
+constexpr size_t MAX_SEND = 128;     ///< Plus grand paquet envoyé (bibliothèque Ceva).
+
+/**
+ * @brief Lit un entier de 16 bits, octet de poids faible en premier.
+ * @param p premier octet.
+ * @return la valeur.
+ */
 uint16_t u16(const uint8_t *p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
+/**
+ * @brief Lit un entier signé de 16 bits, octet de poids faible en premier.
+ * @param p premier octet.
+ * @return la valeur.
+ */
 int16_t s16(const uint8_t *p) { return static_cast<int16_t>(u16(p)); }
+/**
+ * @brief Lit un entier signé de 32 bits, octet de poids faible en premier.
+ * @param p premier octet.
+ * @return la valeur.
+ */
 int32_t s32(const uint8_t *p) {
     return static_cast<int32_t>(static_cast<uint32_t>(u16(p)) |
                                 (static_cast<uint32_t>(u16(p + 2)) << 16));
 }
 
+/// @brief Une fonction et son nom dans robot.yaml.
 struct NamedFeature {
-    const char *name;
-    ImuFeature feature;
+    const char *name;   ///< Nom.
+    ImuFeature feature; ///< Numéro et réglages.
 };
+/// Toutes les fonctions proposées. En ajouter une : la mettre ici, puis la décoder dans onFeature().
 constexpr NamedFeature FEATURES[] = {
     {"gyro", {Bno08x::GYROSCOPE, 20000, 0}},
     {"acceleration", {Bno08x::LINEAR_ACCELERATION, 20000, 0}},
@@ -56,7 +97,11 @@ constexpr NamedFeature FEATURES[] = {
     {"circle", {Bno08x::CIRCLE, 100000, 0}},
 };
 
-// Longueur de chaque rapport, 0 = inconnu.
+/**
+ * @brief Longueur d'un rapport. Le paquet ne la donne pas : il faut la connaître pour trouver le suivant.
+ * @param id numéro du rapport SH-2.
+ * @return la longueur en octets, 0 si le rapport est inconnu.
+ */
 size_t reportLength(uint8_t id) {
     switch (id) {
     case ID_BASE_TIMESTAMP:
@@ -197,12 +242,13 @@ bool Bno08x::busWrite(const uint8_t *data, size_t n) {
 // ---- Utilisation ----------------------------------------------------------------------
 
 bool Bno08x::begin(const std::string &device, int address, uint8_t report, uint32_t interval_us) {
-    end();
+    end(); // repartir de zéro, même après une session précédente
     report_ = report;
     interval_us_ = interval_us;
     if (!busOpen(device, address))
         return fail("ouverture de " + device + " : " + std::strerror(errno));
 
+    // Un redémarrage met le capteur dans un état connu, quoi qu'il faisait avant
     const uint8_t reset = EXEC_RESET;
     if (!send(CH_EXEC, &reset, 1))
         return fail(std::string("le capteur ne répond pas : ") + std::strerror(errno));
@@ -212,7 +258,7 @@ bool Bno08x::begin(const std::string &device, int address, uint8_t report, uint3
 
     if (!enable({report_, interval_us_, 0}))
         return fail("activation du rapport refusée");
-    fresh_ = false;
+    fresh_ = false; // ne pas prendre une ancienne mesure pour la première
     if (!waitFor(1500, [this] { return fresh_; }))
         return fail("aucune mesure reçue après activation");
     queueFeatures(); // le reste s'active dans poll(), sans retarder l'orientation
@@ -282,6 +328,7 @@ bool Bno08x::fail(const std::string &message) {
 }
 
 bool Bno08x::send(uint8_t channel, const uint8_t *payload, size_t n) {
+    // En-tête SHTP : longueur totale (2 octets), canal, numéro de séquence
     uint8_t packet[MAX_SEND];
     if (n + 4 > sizeof packet)
         return false;
@@ -342,6 +389,7 @@ bool Bno08x::enable(const ImuFeature &feature) {
     uint8_t p[17] = {};
     p[0] = ID_SET_FEATURE;
     p[1] = feature.id;
+    // Octets 2 à 4 et 9 à 12 à zéro : pas de seuil de changement, pas d'envoi groupé
     for (int i = 0; i < 4; ++i) {
         p[5 + i] = static_cast<uint8_t>(feature.interval_us >> (8 * i));
         p[13 + i] = static_cast<uint8_t>(feature.config >> (8 * i));
@@ -387,8 +435,6 @@ bool Bno08x::zeroYaw() { // le capteur ne répond pas à cette commande
 
 // ---- Réception ------------------------------------------------------------------------
 
-// Traite les paquets jusqu'à ce que done() soit vrai. Les erreurs de lecture sont tolérées :
-// le capteur n'acquitte pas le bus pendant son redémarrage.
 template <typename Done> bool Bno08x::waitFor(int timeout_ms, Done done) {
     const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
     while (!done()) {
@@ -437,7 +483,7 @@ void Bno08x::parseControl(const std::vector<uint8_t> &data) {
 void Bno08x::parseReports(const std::vector<uint8_t> &data) {
     int64_t reference = 0; // unité : 100 µs
     for (size_t pos = 0; pos < data.size();) {
-        const uint8_t *r = &data[pos];
+        const uint8_t *r = &data[pos]; // r[0] numéro, r[1] séquence, r[2] état, r[3] délai
         const size_t length = reportLength(r[0]);
         if (length == 0 || pos + length > data.size()) { // continuer décalerait tout
             ++stats_.unknown_reports;
@@ -456,6 +502,7 @@ void Bno08x::parseReports(const std::vector<uint8_t> &data) {
 }
 
 void Bno08x::onFeature(const uint8_t *r) {
+    // Range un événement ; la valeur 0 veut dire « rien détecté »
     const auto event = [&](uint16_t value) {
         if (value == 0)
             return;
@@ -506,6 +553,7 @@ void Bno08x::onFeature(const uint8_t *r) {
 }
 
 void Bno08x::onQuaternion(const uint8_t *r, int64_t reference) {
+    // Le numéro de séquence augmente de 1 à chaque rapport : un trou = des rapports perdus
     if (report_seq_ok_)
         stats_.lost_reports += static_cast<uint8_t>(r[1] - last_report_seq_ - 1);
     last_report_seq_ = r[1];
@@ -530,6 +578,7 @@ void Bno08x::onQuaternion(const uint8_t *r, int64_t reference) {
     o.pitch_deg = pitch * 180.0 / M_PI;
     o.yaw_deg = yaw * 180.0 / M_PI;
     o.accuracy = r[2] & 0x03;
+    // Heure de mesure = référence du paquet + délai du rapport (14 bits), en centaines de µs
     const int64_t delay = ((r[2] & 0xFC) << 6) + r[3];
     o.offset_us = (reference + delay) * 100;
     if (o.offset_us > 0 || o.offset_us < -1000000) // incohérent : on garde l'heure de réception

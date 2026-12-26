@@ -1,3 +1,7 @@
+/**
+ * @file hcsr04.cpp
+ * @brief Driver de l'ultrason HC-SR04 par l'interface GPIO du noyau.
+ */
 #include "robot/driver/hcsr04.hpp"
 
 #include <cerrno>
@@ -11,15 +15,21 @@
 #include <unistd.h>
 
 using namespace std::chrono_literals;
-using Clock = std::chrono::steady_clock;
+using Clock = std::chrono::steady_clock; ///< Horloge qui n'est jamais remise à l'heure.
 
 namespace robot::driver {
 
 namespace {
 
-constexpr auto TIMEOUT = 60ms; // sans obstacle, Echo reste haut environ 38 ms
+constexpr auto TIMEOUT = 60ms; ///< Attente maximale : sans obstacle, Echo reste haut environ 38 ms
 
-// Réserve une ligne du GPIO, retourne son descripteur ou -1.
+/**
+ * @brief Réserve un GPIO auprès du noyau.
+ * @param chip_fd contrôleur GPIO ouvert.
+ * @param gpio numéro GPIO (BCM).
+ * @param flags sens et fronts à surveiller (`GPIO_V2_LINE_FLAG_...`).
+ * @return le descripteur du GPIO, ou -1 avec la raison dans `errno`.
+ */
 int requestLine(int chip_fd, unsigned gpio, uint64_t flags) {
     struct gpio_v2_line_request request;
     std::memset(&request, 0, sizeof request);
@@ -65,6 +75,7 @@ bool HcSr04::begin(const std::string &chip, unsigned trig, unsigned echo) {
     if (!isOpen())
         return fail("GPIO" + std::to_string(trig_fd_ < 0 ? trig : echo) + " : " +
                     std::strerror(error));
+    // Lecture non bloquante : measure() vide les fronts en retard sans rester coincée
     ::fcntl(echo_fd_, F_SETFL, ::fcntl(echo_fd_, F_GETFL) | O_NONBLOCK);
     return true;
 }

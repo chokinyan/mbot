@@ -1,3 +1,7 @@
+/**
+ * @file encoder.cpp
+ * @brief Nœud `encoder`.
+ */
 #include "robot/motor/encoder.hpp"
 #include "robot/node.hpp"
 
