@@ -19,17 +19,26 @@
   ros__parameters:
     stop_if_lifted: true      # porté ou renversé : ordres ignorés, moteurs à l'arrêt
     tipped_deg: 45.0          # au-delà, « renversé » (mesuré par rapport à la verticale)
+    # Ralentit puis s'arrête devant un obstacle sur sa trajectoire, en avant comme en arrière.
+    # S'arrête aussi si aucun capteur ne voit de ce côté. false : rouler sans capteur
+    stop_at_obstacle: true
+    stop_distance: 0.25       # m, espace gardé entre les roues et l'obstacle
 
 /lidar:
   ros__parameters:
-    port: /dev/ttyUSB0
+    port: auto                # trouvé par sa puce USB. Sinon l'écrire : /dev/ttyUSB0
     baudrate: 128000
     angle_offset_deg: 0.0     # à régler si l'avant du lidar n'est pas l'avant du rover
+    # Position depuis le centre du rover, au sol (m) : sert à la carte et à l'arrêt devant un obstacle.
+    # Relevée dans le modèle 3D, à vérifier sur le vrai rover
+    x: 0.115                  # vers l'avant
+    y: 0.0                    # vers la gauche
+    z: 0.353                  # hauteur : en haut du rover
 
 /ul:
   ros__parameters:
     gpio_chip: /dev/gpiochip0
-    # UL1 et UL2 à l'avant, UL3 à l'arrière
+    # UL1 avant gauche, UL2 avant droite, UL3 arrière
     #          UL1 UL2 UL3
     trig_gpio: [17, 10, 5]    # broches 11, 19, 29
     echo_gpio: [27, 9, 6]     # broches 13, 21, 31, avec un pont diviseur (Echo sort en 5 V)

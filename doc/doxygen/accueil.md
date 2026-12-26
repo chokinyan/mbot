@@ -53,7 +53,7 @@ digraph rover {
 | Nœuds | robot, robot::sensor, robot::motor | topics et paramètres ROS, aucune lecture directe du matériel |
 | Outils communs | robot_common, robot::Latest, timing.hpp | réglages vérifiés, âge des valeurs, délais |
 | Drivers | robot::driver | le matériel, sans ROS : utilisables et testables seuls |
-| Calculs | robot::LiftDetector, kinematics.hpp, robot_mapping::Odometry | ni ROS ni matériel |
+| Calculs | robot::LiftDetector, robot::ObstacleGuard, kinematics.hpp, robot_mapping::Odometry | ni ROS ni matériel |
 
 ## Les threads
 
@@ -76,6 +76,8 @@ panne. Une erreur dans un de ces threads compte comme une panne de l'appareil : 
 |---|---|---|
 | plus d'ordre sur `debug_cmd` | robot::RoverNode | 0,5 s |
 | rover renversé | robot::LiftDetector | 0,3 s |
+| obstacle sur la trajectoire | robot::ObstacleGuard | ralentit, puis arrêt à 25 cm |
+| plus aucun capteur du côté où il roule | robot::RoverNode | 1 s |
 | `main` ne parle plus à `motor` | robot::motor::MotorNode | 0,5 s |
 | consigne de vitesse d'une roue non répétée | robot::driver::MegaLink | 0,3 s |
 | le Pi ne parle plus au Mega | le programme du Mega (#MEGA_TIMEOUT_MS) | 0,5 s |

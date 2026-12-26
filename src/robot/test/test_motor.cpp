@@ -34,7 +34,8 @@ TEST(Kinematics, MarcheArriere) {
 
 TEST(Kinematics, Limites) {
     EXPECT_DOUBLE_EQ(motor::limit({5, 0}, 0.3).v, 0.3);
-    EXPECT_DOUBLE_EQ(motor::limit({0, 1}, 0.3).omega, 0); // pas de rotation sur place
+    EXPECT_DOUBLE_EQ(motor::limit({0.6, 0.4}, 0.3).omega, 0.2); // même rayon, moins vite
+    EXPECT_DOUBLE_EQ(motor::limit({0, 1}, 0.3).omega, 0);       // pas de rotation sur place
     EXPECT_DOUBLE_EQ(motor::limit({std::numeric_limits<double>::quiet_NaN(), 0}, 0.3).v, 0);
     for (const double v : {0.3, -0.3})
         for (const double omega : {9.0, -9.0}) {

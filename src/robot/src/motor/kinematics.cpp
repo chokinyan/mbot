@@ -14,9 +14,11 @@ Drive limit(const Drive &drive, double max_speed) {
         return {};
     Drive out;
     out.v = std::clamp(drive.v, -max_speed, max_speed);
-    // Sur un cercle de rayon R : v = omega * R
+    if (out.v == 0)
+        return {};
+    // Sur un cercle de rayon R : v = omega * R. Ralentir ne doit pas resserrer le virage
     const double max_omega = std::abs(out.v) / MIN_TURN_RADIUS_M;
-    out.omega = std::clamp(drive.omega, -max_omega, max_omega);
+    out.omega = std::clamp(drive.omega * out.v / drive.v, -max_omega, max_omega);
     return out;
 }
 

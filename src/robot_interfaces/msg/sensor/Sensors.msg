@@ -10,4 +10,5 @@ bool lidar_ok               # reçu depuis moins de 1 s
 float32 lidar_nearest_m     # obstacle le plus proche, 0 = aucun
 float32 lidar_nearest_deg   # sa direction, 0 = devant, sens antihoraire
 bool[3] ul_ok               # par capteur, reçu depuis moins de 1 s
-uint32[3] ul_mm             # UL1 à UL3, 0 = pas de mesure
+uint32[3] ul_mm             # UL1 avant gauche, UL2 avant droite, UL3 arrière ; 0 = pas de mesure
+Lidar lidar                 # dernier tour complet, vide si aucun

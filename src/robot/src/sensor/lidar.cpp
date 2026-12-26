@@ -3,6 +3,7 @@
  * @brief Nœud `lidar`.
  */
 #include "robot/sensor/lidar.hpp"
+#include "robot/driver/usb_ports.hpp"
 #include "robot/node.hpp"
 #include "robot/timing.hpp"
 
@@ -18,11 +19,14 @@ constexpr int BINS = 360; ///< Nombre de cases d'un tour : une par degré.
 
 LidarNode::LidarNode(const rclcpp::NodeOptions &options) : Node("lidar", options) {
     using namespace robot_common;
-    port_ = setting<std::string>(*this, "port", "/dev/ttyUSB0", "port série");
+    port_ = setting<std::string>(*this, "port", "auto", "port série, « auto » pour le chercher");
     baudrate_ = static_cast<unsigned>(
         integer(*this, "baudrate", 128000, 1200, 4000000, "vitesse du port, 128000 pour le X4"));
     angle_offset_deg_ = number(*this, "angle_offset_deg", 0, -360, 360,
                                "degrés, si le lidar n'est pas monté face à l'avant");
+    x_ = static_cast<float>(number(*this, "x", 0.115, -1, 1, "position vers l'avant, m"));
+    y_ = static_cast<float>(number(*this, "y", 0, -1, 1, "position vers la gauche, m"));
+    z_ = static_cast<float>(number(*this, "z", 0.353, 0, 2, "hauteur, m"));
     warnUnknown(*this);
     pub_ =
         create_publisher<robot_interfaces::msg::Lidar>(robot::LIDAR_TOPIC, rclcpp::SensorDataQoS());
@@ -34,13 +38,20 @@ LidarNode::LidarNode(const rclcpp::NodeOptions &options) : Node("lidar", options
 }
 
 bool LidarNode::open() {
-    if (!sensor_.begin(port_, baudrate_)) {
-        RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000, "LIDAR absent : %s",
-                             sensor_.error().c_str());
-        return false;
+    // Cherché à chaque fois : rebranché, le lidar peut avoir changé de nom
+    const auto ports = port_ == "auto" ? driver::lidarPorts() : std::vector<std::string>{port_};
+    std::string reason = "aucun port USB trouvé, est-il branché ?";
+    for (const auto &port : ports) {
+        if (worker_.stopping())
+            return false;
+        if (sensor_.begin(port, baudrate_)) {
+            RCLCPP_INFO(get_logger(), "LIDAR prêt (%s)", port.c_str());
+            return true;
+        }
+        reason = port + " : " + sensor_.error();
     }
-    RCLCPP_INFO(get_logger(), "LIDAR prêt (%s)", port_.c_str());
-    return true;
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000, "LIDAR absent : %s", reason.c_str());
+    return false;
 }
 
 bool LidarNode::step() {
@@ -61,6 +72,9 @@ void LidarNode::publish(const driver::LidarScan &scan) {
     msg.header.frame_id = "laser_link";
     msg.angle_increment_deg = 360.0f / BINS;
     msg.scan_frequency_hz = scan.frequency_hz;
+    msg.x = x_;
+    msg.y = y_;
+    msg.z = z_;
     msg.ranges_m.assign(BINS, 0.0f);
     for (const auto &point : scan.points) {
         // Case la plus proche, ramenée entre 0 et 359 même si l'angle est négatif

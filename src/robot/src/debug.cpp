@@ -106,7 +106,8 @@ void print(std::ostream &out, const msg::Sensors &in) {
 void print(std::ostream &out, const msg::RoverState &in) {
     out << "imu=" << yes(in.imu_ok) << " lidar=" << yes(in.lidar_ok) << " ul=" << yes(in.ul_ok)
         << " mega=" << yes(in.mega_ok) << " porte=" << yes(in.lifted)
-        << " renverse=" << yes(in.tipped) << " v=" << in.v << " omega=" << in.omega;
+        << " renverse=" << yes(in.tipped) << " bloque=" << yes(in.blocked) << " libre=" << in.free_m
+        << " v=" << in.v << " omega=" << in.omega;
 }
 /** @} */
 

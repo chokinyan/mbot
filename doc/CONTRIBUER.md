@@ -58,6 +58,7 @@ le programme au démarrage avec une explication. Un nom mal écrit dans le fichi
 | `test_bno08x`, `test_ydlidar_x4`, `test_motor` | chaque driver, et le calcul des roues |
 | `test_worker` | reconnexion, erreurs, arrêt |
 | `test_lift` | porté, renversé |
+| `test_obstacle` | distance libre, ralentissement, arrêt, recherche du port du lidar |
 | `test_nodes` | les vrais nœuds ensemble, de l'ordre jusqu'aux octets reçus par le Mega |
 | `test_odometry` | position du rover pour la carte |
 | `test_params` | lecture des réglages |
@@ -67,6 +68,6 @@ Un bug corrigé mérite un test qui échouait avant la correction.
 ## Limites connues
 
 - **Rien n'a encore été essayé sur le vrai rover** : les tests utilisent des appareils simulés.
-- Aucun arrêt automatique devant un obstacle : `sensor` donne la distance, `main` ne s'en sert pas.
-- `/dev/ttyUSB0` (lidar) peut changer de nom si un autre appareil USB est branché.
+- L'arrêt devant un obstacle ne voit ni les trous, ni un obstacle bas sur les côtés : les ultrasons ne regardent que
+  devant et derrière, et le lidar est à 35 cm du sol.
 - La pause de la carte quand le rover est porté n'a pas de test dans le dépôt.

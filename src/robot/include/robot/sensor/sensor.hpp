@@ -45,6 +45,7 @@ class SensorNode : public rclcpp::Node {
     Latest<robot_interfaces::msg::Imu> imu_;          ///< Dernier `imu`.
     Latest<robot_interfaces::msg::ImuMotion> motion_; ///< Dernier `imu_motion`.
     Latest<Obstacle> obstacle_;                       ///< Tiré du dernier `lidar`.
+    robot_interfaces::msg::Lidar lidar_;              ///< Dernier `lidar`, transmis tel quel.
     std::array<Latest<uint32_t>, ULTRASON_NUMBERS>
         ul_mm_; ///< Dernière distance de chaque ultrason.
 

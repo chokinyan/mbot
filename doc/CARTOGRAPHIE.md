@@ -82,11 +82,11 @@ Dans `src/robot_mapping/config/cartographie.yaml` :
 
 | Paramètre | Rôle |
 |---|---|
-| `lidar_x`, `lidar_y` | position du lidar par rapport au centre du rover, **à mesurer** |
 | `max_tilt_deg` | au-delà, le tour est ignoré (rover penché) |
 | `resolution` | taille d'une case ; plus petit = plus fin mais plus lourd |
 
-Dans `src/robot/config/robot.yaml` : `angle_offset_deg` si le lidar n'est pas tourné vers l'avant, et
+Dans `src/robot/config/robot.yaml`, section `/lidar` : `x`, `y` et `z`, la position du lidar par rapport au centre du
+rover, **à vérifier** ; `angle_offset_deg` si le lidar n'est pas tourné vers l'avant. Section `/imu` :
 `magnetometer: false`, car près des moteurs le magnétomètre peut faire sauter le cap.
 
 ## 6. Limites
@@ -106,7 +106,7 @@ Dans `src/robot/config/robot.yaml` : `angle_offset_deg` si le lidar n'est pas to
 | « Rover porté : carte en pause » | normal quand on le soulève ; sinon voir [FONCTIONS_IMU.md](FONCTIONS_IMU.md) |
 | « Pas d'encodeurs » | le Mega ne répond pas : relancer avec `roues:=false` |
 | « Rover penché » alors qu'il est à plat | l'IMU n'est pas montée à plat : `ros2 topic echo /imu` |
-| Murs en double quand il tourne | `lidar_x`, `angle_offset_deg`, ou rotation trop rapide |
+| Murs en double quand il tourne | `x` et `angle_offset_deg` du lidar, ou rotation trop rapide |
 | Carte en miroir | sens du lidar : un objet à gauche doit apparaître vers l'indice 90 de `/lidar` |
 | Les murs s'étirent | la vitesse renvoyée par le Mega est fausse : comparer 2 m réels à `/odom` |
 
@@ -130,5 +130,5 @@ Essai de la chaîne entière sur le serveur de développement : le vrai programm
 une IMU simulés, conduit par `/debug_cmd`. Murs à 2,6 cm (médiane), position à 6 cm au pire, carte
 enregistrée et visible par Foxglove.
 
-**À faire sur le vrai rover** : mesurer `lidar_x`, vérifier le sens du lidar et la vitesse du Mega,
+**À faire sur le vrai rover** : mesurer la position du lidar, vérifier le sens du lidar et la vitesse du Mega,
 et surveiller la charge du Pi (`top`).

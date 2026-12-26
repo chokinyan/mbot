@@ -24,6 +24,7 @@ SensorNode::SensorNode(const rclcpp::NodeOptions &options) : Node("sensor", opti
                 nearest = {range, static_cast<float>(i) * msg.angle_increment_deg};
             }
             obstacle_.set(nearest);
+            lidar_ = msg;
         });
     ul_sub_ = create_subscription<robot_interfaces::msg::UltraSon>(
         robot::UL_TOPIC, qos, [this](const robot_interfaces::msg::UltraSon &msg) {
@@ -48,6 +49,7 @@ void SensorNode::publish() {
     out.lidar_ok = obstacle_.fresh(time, timing::SENSOR_LIFETIME);
     out.lidar_nearest_m = obstacle_.value().distance_m;
     out.lidar_nearest_deg = obstacle_.value().direction_deg;
+    out.lidar = lidar_;
     for (size_t i = 0; i < ul_mm_.size(); ++i) {
         out.ul_ok[i] = ul_mm_[i].fresh(time, timing::SENSOR_LIFETIME);
         out.ul_mm[i] = ul_mm_[i].value();

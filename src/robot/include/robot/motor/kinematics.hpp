@@ -57,8 +57,8 @@ struct WheelTargets {
 /**
  * @brief Ramène l'ordre à ce que le rover sait faire.
  *
- * Limite la vitesse, puis la rotation pour respecter #MIN_TURN_RADIUS_M (omega = v / rayon).
- * Le rover ne peut pas tourner sur place : si v = 0, omega devient 0.
+ * Limite la vitesse en gardant le même virage, puis la rotation pour respecter #MIN_TURN_RADIUS_M
+ * (omega = v / rayon). Le rover ne peut pas tourner sur place : si v = 0, omega devient 0.
  *
  * @param drive ordre demandé.
  * @param max_speed vitesse maximale, en m/s, positive.

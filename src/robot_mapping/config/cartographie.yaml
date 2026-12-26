@@ -2,10 +2,7 @@
 
 /mapping_bridge:
   ros__parameters:
-    # Position du lidar depuis le centre du rover, au sol (m) : à mesurer sur le vrai rover
-    lidar_x: 0.115
-    lidar_y: 0.0
-    lidar_z: 0.353
+    # La position du lidar se règle dans robot.yaml, section /lidar
     max_tilt_deg: 10.0             # au-delà, le tour de lidar est ignoré
 
 /slam_toolbox:

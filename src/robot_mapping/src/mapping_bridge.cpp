@@ -61,25 +61,12 @@ geometry_msgs::msg::Quaternion fromYaw(double yaw) {
  */
 class MappingBridge : public rclcpp::Node {
   public:
-    /// @brief Construit le nœud et annonce une fois la position du lidar sur le rover.
+    /// @brief Construit le nœud : paramètres et topics.
     MappingBridge() : Node("mapping_bridge") {
         using namespace robot_common;
         max_tilt_deg_ = number(*this, "max_tilt_deg", 10, 0, 180, "inclinaison maximale, degrés");
         pause_if_lifted_ =
             setting(*this, "pause_if_lifted", true, "pause quand le rover est porté");
-
-        geometry_msgs::msg::TransformStamped laser; // position du lidar sur le rover
-        laser.header.stamp = now();
-        laser.header.frame_id = "base_link";
-        laser.child_frame_id = "laser_link";
-        laser.transform.translation.x =
-            number(*this, "lidar_x", 0.115, -1, 1, "lidar vers l'avant, m");
-        laser.transform.translation.y =
-            number(*this, "lidar_y", 0, -1, 1, "lidar vers la gauche, m");
-        laser.transform.translation.z =
-            number(*this, "lidar_z", 0.353, 0, 2, "hauteur du lidar, m");
-        laser.transform.rotation.w = 1.0; // l'orientation se règle avec angle_offset_deg du lidar
-        static_tf_.sendTransform(laser);
         warnUnknown(*this);
 
         const auto qos = rclcpp::SensorDataQoS();
@@ -143,6 +130,20 @@ class MappingBridge : public rclcpp::Node {
         odom_pub_->publish(odom);
     }
 
+    /// @brief Annonce une fois où est le lidar sur le rover. @param msg tour, qui contient sa
+    /// position.
+    void sendLaserPosition(const Lidar &msg) {
+        geometry_msgs::msg::TransformStamped laser;
+        laser.header.stamp = msg.header.stamp;
+        laser.header.frame_id = "base_link";
+        laser.child_frame_id = "laser_link";
+        laser.transform.translation.x = msg.x;
+        laser.transform.translation.y = msg.y;
+        laser.transform.translation.z = msg.z;
+        laser.transform.rotation.w = 1.0; // l'orientation se règle avec angle_offset_deg du lidar
+        static_tf_.sendTransform(laser);
+    }
+
     /**
      * @brief Convertit un tour en LaserScan. L'ignore si le rover est penché ou porté.
      * @param msg tour reçu.
@@ -160,6 +161,10 @@ class MappingBridge : public rclcpp::Node {
         }
         if (msg.ranges_m.empty())
             return;
+        if (!laser_sent_) {
+            laser_sent_ = true;
+            sendLaserPosition(msg);
+        }
         sensor_msgs::msg::LaserScan scan;
         scan.header.stamp = msg.header.stamp;
         scan.header.frame_id = "laser_link";
@@ -181,6 +186,7 @@ class MappingBridge : public rclcpp::Node {
     double tilt_deg_ = 0;              ///< Inclinaison actuelle.
     bool pause_if_lifted_ = true;      ///< Paramètre du même nom.
     bool lifted_ = false;              ///< Le rover est porté.
+    bool laser_sent_ = false;          ///< sendLaserPosition() déjà fait.
     rclcpp::Time imu_time_{0, 0, RCL_ROS_TIME};   ///< Dernier `imu` ; 0 = jamais reçu.
     rclcpp::Time last_motor_{0, 0, RCL_ROS_TIME}; ///< Dernier `motor` ; 0 = jamais reçu.
 

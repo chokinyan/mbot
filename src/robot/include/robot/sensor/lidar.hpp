@@ -20,7 +20,8 @@ namespace robot::sensor {
  * Chaque tour est rangé en 360 cases d'un degré : la case 0 est devant, puis on tourne vers la
  * gauche. La lecture se fait dans un thread, qui se reconnecte seul si le lidar est débranché.
  *
- * Paramètres (robot.yaml, section `/lidar`) : `port`, `baudrate`, `angle_offset_deg`.
+ * Paramètres (robot.yaml, section `/lidar`) : `port`, `baudrate`, `angle_offset_deg`, `x`, `y`,
+ * `z`.
  *
  * @see robot::driver::YdlidarX4
  */
@@ -44,7 +45,10 @@ class LidarNode : public rclcpp::Node {
      */
     void publish(const driver::LidarScan &scan);
 
-    std::string port_;            ///< Paramètre `port`.
+    std::string port_;            ///< Paramètre `port` ; `auto` = chercher.
+    float x_ = 0;                 ///< Paramètre `x`, publié avec chaque tour.
+    float y_ = 0;                 ///< Paramètre `y`.
+    float z_ = 0;                 ///< Paramètre `z`.
     unsigned baudrate_ = 0;       ///< Paramètre `baudrate`.
     driver::YdlidarX4 sensor_;    ///< Le lidar. Réservé au thread.
     double angle_offset_deg_ = 0; ///< Ajouté à chaque angle, si le lidar est monté de travers.

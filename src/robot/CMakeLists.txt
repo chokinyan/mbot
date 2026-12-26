@@ -28,8 +28,10 @@ add_library(robot_nodes
   src/driver/hcsr04.cpp
   src/driver/mega_link.cpp
   src/driver/worker.cpp
+  src/driver/usb_ports.cpp
   src/rover.cpp
   src/lift.cpp
+  src/obstacle.cpp
   src/debug.cpp
 )
 target_include_directories(robot_nodes PUBLIC
@@ -66,6 +68,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_nodes robot_nodes util)
   ament_add_gtest(test_lift test/test_lift.cpp)
   target_link_libraries(test_lift robot_nodes)
+  ament_add_gtest(test_obstacle test/test_obstacle.cpp)
+  target_link_libraries(test_obstacle robot_nodes)
   ament_add_gtest(test_motor test/test_motor.cpp)
   target_link_libraries(test_motor robot_nodes util)
 endif()

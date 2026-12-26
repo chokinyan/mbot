@@ -41,6 +41,7 @@ class Rover : public testing::Test {
         for (const auto &node : nodes)
             executor.add_node(node);
         orders = probe->create_publisher<DriveCmd>(robot::DEBUG_CMD_TOPIC, 10);
+        ul = probe->create_publisher<UltraSon>(robot::UL_TOPIC, rclcpp::SensorDataQoS());
         lidar = probe->create_publisher<Lidar>(robot::LIDAR_TOPIC, rclcpp::SensorDataQoS());
         main_sub = probe->create_subscription<RoverState>(
             robot::MAIN_TOPIC, rclcpp::SensorDataQoS(), [this](const RoverState &m) { state = m; });
@@ -59,6 +60,12 @@ class Rover : public testing::Test {
                     order.v = v;
                     orders->publish(order);
                 }
+                for (size_t id = 1; ul_alive && id <= ul_mm.size(); ++id) {
+                    UltraSon echo;
+                    echo.id = static_cast<uint8_t>(id);
+                    echo.distance = ul_mm[id - 1];
+                    ul->publish(echo);
+                }
                 if (mega_alive)
                     mega.answer(MegaState{});
             }
@@ -75,13 +82,15 @@ class Rover : public testing::Test {
 
     FakeMega mega;
     MegaCmd cmd{};
-    bool mega_alive = true;
-    SimulatedImu *imu = nullptr; // appartient à ImuNode
+    bool mega_alive = true, ul_alive = true;
+    std::array<uint32_t, 3> ul_mm{}; // 0 : rien devant
+    SimulatedImu *imu = nullptr;     // appartient à ImuNode
     rclcpp::Node::SharedPtr probe = std::make_shared<rclcpp::Node>("essai");
     std::vector<rclcpp::Node::SharedPtr> nodes;
     rclcpp::executors::SingleThreadedExecutor executor;
     rclcpp::Publisher<DriveCmd>::SharedPtr orders;
     rclcpp::Publisher<Lidar>::SharedPtr lidar;
+    rclcpp::Publisher<UltraSon>::SharedPtr ul;
     rclcpp::Subscription<RoverState>::SharedPtr main_sub;
     rclcpp::Subscription<Sensors>::SharedPtr sensor_sub;
     RoverState state;
@@ -120,6 +129,44 @@ TEST_F(Rover, PorteIgnoreLesOrdresPuisRepart) {
     run(3000ms, 0.2f);
     EXPECT_FALSE(state.lifted);
     EXPECT_NEAR(cmd.speed_mm_s[0], 200, 1);
+}
+
+TEST_F(Rover, SArreteDevantUnObstacle) {
+    run(1000ms, 0.2f);
+    EXPECT_NEAR(cmd.speed_mm_s[0], 200, 1);
+    EXPECT_EQ(state.free_m, -1);
+    ul_mm = {0, 530, 0}; // 39 cm devant les roues : ralentit
+    run(700ms, 0.2f);
+    EXPECT_GT(cmd.speed_mm_s[0], 80);
+    EXPECT_LT(cmd.speed_mm_s[0], 160);
+    EXPECT_FALSE(state.blocked);
+    ul_mm = {300, 0, 0};
+    run(700ms, 0.2f);
+    EXPECT_EQ(cmd.speed_mm_s[0], 0);
+    EXPECT_TRUE(state.blocked);
+    run(700ms, -0.2f); // rien derrière : il peut reculer
+    EXPECT_NEAR(cmd.speed_mm_s[0], -200, 1);
+
+    ul_alive = false;
+    run(1800ms, 0.2f); // plus aucun capteur : arrêt
+    EXPECT_EQ(cmd.speed_mm_s[0], 0);
+    EXPECT_TRUE(state.blocked);
+
+    Lidar tour; // le lidar seul suffit
+    tour.angle_increment_deg = 1;
+    tour.x = 0.115f;
+    tour.ranges_m.assign(360, 5.0f);
+    for (int i = 0; i < 8; ++i) {
+        lidar->publish(tour);
+        run(100ms, 0.2f);
+    }
+    EXPECT_NEAR(cmd.speed_mm_s[0], 200, 1);
+    tour.ranges_m[0] = 0.4f;
+    for (int i = 0; i < 6; ++i) {
+        lidar->publish(tour);
+        run(100ms, 0.2f);
+    }
+    EXPECT_EQ(cmd.speed_mm_s[0], 0);
 }
 
 TEST_F(Rover, ObstacleLePlusProche) {

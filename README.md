@@ -39,3 +39,7 @@ ont changé depuis)
 - [IMU BNO08x](doc/IMU_BNO08X.md)
 - [Lidar YDLIDAR X4](doc/LIDAR_YDLIDAR_X4.md)
 - [ROS 2 en C++](<doc/Doc ROS 2 C++ (rclcpp) — Jazzy.md>)
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).

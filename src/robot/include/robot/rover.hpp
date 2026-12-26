@@ -6,6 +6,7 @@
 
 #include "robot/latest.hpp"
 #include "robot/lift.hpp"
+#include "robot/obstacle.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 #include <robot_interfaces/msg/drive_cmd.hpp>
@@ -23,11 +24,14 @@ namespace robot {
  *
  * L'ordre envoyé est nul, donc le rover s'arrête, si :
  * - aucun ordre n'est arrivé depuis 0,5 s ;
- * - le rover est porté ou renversé (LiftDetector), sauf si `stop_if_lifted` vaut `false`.
+ * - le rover est porté ou renversé (LiftDetector), sauf si `stop_if_lifted` vaut `false` ;
+ * - un obstacle est trop proche sur sa trajectoire (ObstacleGuard), ou plus aucun capteur ne voit
+ * de ce côté, sauf si `stop_at_obstacle` vaut `false`. Il ralentit avant.
  *
  * La conduite autonome viendra ici, dans update().
  *
- * Paramètres (robot.yaml, section `/main`) : `stop_if_lifted`, `tipped_deg`.
+ * Paramètres (robot.yaml, section `/main`) : `stop_if_lifted`, `tipped_deg`,
+ * `stop_at_obstacle`, `stop_distance`.
  */
 class RoverNode : public rclcpp::Node {
   public:
@@ -41,12 +45,23 @@ class RoverNode : public rclcpp::Node {
   private:
     /// @brief Choisit l'ordre à envoyer et publie l'état. Appelée toutes les 50 ms.
     void update();
+    /**
+     * @brief Limite l'ordre selon les obstacles.
+     * @param drive ordre réalisable.
+     * @param sensors_ok le résumé des capteurs est récent.
+     * @return l'ordre permis.
+     */
+    motor::Drive avoid(const motor::Drive &drive, bool sensors_ok);
 
     Latest<robot_interfaces::msg::DriveCmd> command_; ///< Dernier ordre.
     Latest<robot_interfaces::msg::Sensors> sensors_;  ///< Dernier résumé des capteurs.
     Latest<robot_interfaces::msg::Motors> motors_;    ///< Dernier résumé des moteurs.
     bool stop_if_lifted_ = true;                      ///< Paramètre du même nom.
     bool was_stopped_ = true;                         ///< Le dernier ordre envoyé était nul.
+    bool stop_at_obstacle_ = true;                    ///< Paramètre du même nom.
+    bool blocked_ = false;                            ///< Arrêté par avoid().
+    double free_m_ = -1;                              ///< Distance libre, -1 = rien de proche.
+    ObstacleGuard guard_;                             ///< Vitesse permise près d'un obstacle.
     LiftDetector lift_;                               ///< Porté ou renversé ?
 
     rclcpp::Subscription<robot_interfaces::msg::DriveCmd>::SharedPtr

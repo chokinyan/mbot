@@ -58,6 +58,18 @@ L'ordre doit être répété : 0,5 s sans ordre et le rover s'arrête. Il ne sai
 
 **Porté ou renversé, le rover ignore les ordres** jusqu'à 2 s d'immobilité (`stop_if_lifted` dans `robot.yaml`).
 
+**Devant un obstacle, le rover ralentit puis s'arrête** à 25 cm de ses roues (`stop_distance`), en avant comme en
+arrière. `/main` donne `blocked` et `free_m`, la distance libre.
+
+- Seuls comptent les obstacles sur sa trajectoire, virage compris : il peut longer un mur.
+- Une fois arrêté, il peut repartir dans l'autre sens.
+- Le lidar, en haut, ne voit pas ce qui est bas : UL1 (avant gauche), UL2 (avant droite) et UL3 (arrière) s'en chargent.
+- **Sans aucun capteur du côté où il roule, il n'avance pas.** Pour essayer les moteurs seuls, mettre
+  `stop_at_obstacle: false` dans `robot.yaml`. Même réglage pour lui faire franchir une petite marche.
+
+**Le lidar est trouvé tout seul**, quel que soit son nom (`ttyUSB0`, `ttyUSB1`...), grâce à l'identifiant de sa puce USB.
+S'il n'est pas trouvé alors que `lsusb` le montre, écrire son port dans `robot.yaml` (`/lidar`, `port`).
+
 ## 3. Ce que l'Arduino Mega doit faire
 
 Le format des trames est dans `src/robot/include/robot/driver/mega_protocol.h`, à inclure tel quel dans
@@ -72,5 +84,6 @@ le programme du Mega (`Serial2`, 115200 bauds).
 
 - Pont diviseur sur les 3 Echo et sur GPIO15 (3,3 V maximum) **avant** de brancher.
 - `servo_ids` : quelle roue chaque servo S1 à S4 braque (le tableau de brochage ne le dit pas).
-- UL1 et UL2 sont à l'avant, UL3 à l'arrière : vérifier lequel de UL1 / UL2 est à gauche.
+- Arrêt devant un obstacle, roues en l'air : une main devant UL1, puis UL2, puis UL3, et regarder `/main` et `/ul`.
+- Sol dégagé devant lui, `/ul` ne doit rien voir. Sinon les ultrasons entendent le sol, et le rover s'arrêtera pour rien.
 - Premiers essais roues en l'air.

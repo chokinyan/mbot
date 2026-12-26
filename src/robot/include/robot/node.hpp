@@ -14,7 +14,7 @@
 namespace robot {
 
 inline constexpr int ULTRASON_NUMBERS =
-    3; ///< Nombre d'ultrasons : UL1, UL2 (avant), UL3 (arrière).
+    3; ///< Nombre d'ultrasons : UL1 avant gauche, UL2 avant droite, UL3 arrière.
 
 /** @name Ordres
  *  Chemin : debug_cmd -> main -> motor_cmd -> motor -> speed et angular -> Mega.
